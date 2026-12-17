@@ -4,7 +4,7 @@
 
 | Модуль | Тип | Зависит от | Назначение |
 | --- | --- | --- | --- |
-| :app | Android Application | :core:designsystem, :domain, :data:repository, :worker | Точка сборки приложения, связывание реализаций с контрактами, запуск UI |
+| :app | Android Application | :core:common, :core:designsystem, :domain, :data:repository, :worker | Точка сборки приложения, связывание реализаций с контрактами, запуск UI |
 | :core:common | JVM | — | Общие утилиты без Android и прикладных зависимостей |
 | :core:model | JVM | — | Чистые Kotlin-модели без аннотаций хранения, транспорта и UI |
 | :core:designsystem | Android Library | — | Общие компоненты Compose, цвета и типографика |
@@ -31,3 +31,7 @@ Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Andr
 ## Stage 1.3
 
 [Контракты domain](DOMAIN_CONTRACTS.md) задают границы репозиториев, сценарии и расчёт повторений. Публичные типы AppResult, модели и Flow доступны через api. Реализации хранения и сети остаются в data. Worker вызывает сценарии domain.
+
+## Stage 1.4
+
+В app настроены часы, UUID и диспетчеры. [Внедрение зависимостей](DEPENDENCY_INJECTION.md) описывает граф и порядок подключения будущих реализаций.
