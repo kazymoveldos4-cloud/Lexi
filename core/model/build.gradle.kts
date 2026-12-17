@@ -13,3 +13,7 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(libs.versions.javaTarget.get()))
     }
 }
+
+dependencies {
+    testImplementation(libs.junit)
+}
