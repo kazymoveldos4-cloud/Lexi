@@ -42,3 +42,14 @@ local.properties
 # Operating system
 Thumbs.db
 .DS_Store
+
+# Kotlin sessions, heap dumps and local credentials
+.kotlin/
+*.hprof
+*.heapdump
+*.pfx
+*.key
+*.der
+*.kdbx
+google-services.json
+service-account*.json

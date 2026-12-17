@@ -16,11 +16,11 @@
 5. В PR в develop описываем цель, модули, изменения контрактов и результаты проверок. Для UI прикладываем снимок экрана. Автор устраняет замечания и повторяет проверки после разрешения конфликтов. Архитектор интегрирует после ревью другим участником и успешной сборки. Релиз в main оформляем отдельным PR из develop.
 
 ~~~powershell
-.\gradlew.bat projects
-.\gradlew.bat assembleDebug
-.\gradlew.bat testDebugUnitTest
-.\gradlew.bat test
-.\gradlew.bat lintDebug
+.\gradlew.bat projects --max-workers=2
+.\gradlew.bat assembleDebug --max-workers=2
+.\gradlew.bat testDebugUnitTest test --max-workers=2
+.\gradlew.bat lintDebug --max-workers=2
+.\gradlew.bat assembleDebugAndroidTest --max-workers=2
 git diff --check
 git status
 ~~~
@@ -34,3 +34,7 @@ UI/UX владеет экранами, состояниями и действи�
 ## Навигация
 
 Архитектор поддерживает типы маршрутов, NavHost и SessionSource в app. UI/UX передаёт действия через callbacks без NavController и зависимостей между feature. В PR указать новые аргументы, проверку владельца, поведение Back и восстановление. Database согласует вход из уведомлений, Network — подтверждение и отзыв сессии. См. [карту маршрутов](NAVIGATION_ARCHITECTURE.md).
+
+## Контроль качества
+
+В PR приложить результаты [локальных проверок](QUALITY_ASSURANCE.md) и отметить невыполненные сценарии на устройстве. После запуска [Android CI](CI_CD.md) сверить SHA и job verify. До интеграции проверить [безопасность](SECURITY_CHECKLIST.md). Ошибки устраняет автор, обновления зависимостей согласует архитектор. Не публиковать реальные данные и дампы памяти.

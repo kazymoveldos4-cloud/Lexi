@@ -29,6 +29,20 @@ class PresentationTest {
         cases.forEach { (error, resource) -> assertEquals(resource, error.messageRes()) }
     }
 
+    @Test fun lateNonCooperativeResultCannotReplaceNewAccountData() = runTest {
+        val search = LatestRequest<String, String>(this) { key ->
+            if (key == "first") withContext(NonCancellable) { delay(250) }
+            AppResult.Success(key)
+        }
+        search.request("first")
+        runCurrent()
+        search.request("second")
+        runCurrent()
+        assertEquals(LoadState.Success("second"), search.state.value)
+        advanceUntilIdle()
+        assertEquals(LoadState.Success("second"), search.state.value)
+    }
+
     @Test fun supersededSearchCannotOverwriteNewResult() = runTest {
         var cancelled = false
         val search = LatestRequest<String, String>(this) { query ->

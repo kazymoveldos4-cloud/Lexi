@@ -71,6 +71,62 @@ class DomainTest {
     private suspend fun answer(rating: ReviewRating = ReviewRating.GOOD, id: UUID = eventId) =
         submit(owner, fake.session.id, card.id, rating, id)
 
+    @Test fun readFailureCannotBeMistakenForNewProgress() = runBlocking {
+        val broken = object : LearningRepository by fake {
+            override suspend fun progress(userId: UUID, wordId: UUID) =
+                AppResult.Failure(StorageError.READ)
+        }
+        val useCase = SubmitReviewUseCase(fake, broken, clock, IdGenerator.RANDOM)
+        val result = useCase(owner, fake.session.id, card.id, ReviewRating.GOOD, eventId)
+        assertEquals(AppResult.Failure(StorageError.READ), result)
+        assertEquals(0, fake.writes)
+    }
+
+    @Test fun retryAfterLostAcknowledgementUsesSameReceipt() = runBlocking {
+        val interrupted = object : LearningRepository by fake {
+            override suspend fun commitReview(write: ReviewWrite): AppResult<ReviewHistory> {
+                fake.commitReview(write)
+                throw CancellationException()
+            }
+        }
+        val useCase = SubmitReviewUseCase(fake, interrupted, clock, IdGenerator.RANDOM)
+        try {
+            useCase(owner, fake.session.id, card.id, ReviewRating.GOOD, eventId)
+            fail("Cancellation swallowed")
+        } catch (_: CancellationException) {
+            // The write reached the repository before the caller lost its response.
+        }
+        assertEquals(AppResult.Success(fake.events.getValue(eventId)), answer())
+        assertEquals(1, fake.writes)
+        assertEquals(1, fake.progress!!.correctCount)
+        assertEquals(10, fake.events.values.sumOf { it.earnedXp })
+    }
+
+    @Test fun deletedEventCannotBeReplayedForXp() = runBlocking {
+        answer()
+        fake.events[eventId] = fake.events.getValue(eventId).copy(meta = meta.copy(deletedAt = now))
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), answer())
+        assertEquals(1, fake.writes)
+    }
+
+    @Test fun conflictOrCounterOverflowStopsBeforeWrite() = runBlocking {
+        fake.progress = initial.copy(meta = meta.copy(syncStatus = SyncStatus.CONFLICT))
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), answer())
+        fake.progress = initial.copy(correctCount = Int.MAX_VALUE)
+        assertEquals(AppResult.Failure(ValidationError("count", ValidationError.Reason.OUT_OF_RANGE)), answer())
+        assertEquals(0, fake.writes)
+    }
+
+    @Test fun downgradeAtCapResetsIntervalAndReducesMastery() {
+        val capped = initial.copy(correctCount = 50, masteryPercent = 100,
+            interval = Duration.ofDays(365), nextReviewAt = now)
+        val (progress, xp) = SpacedRepetition.calculate(capped, ReviewRating.AGAIN, now)
+        assertEquals(80, progress.masteryPercent)
+        assertEquals(now.plusSeconds(600), progress.nextReviewAt)
+        assertEquals(0, xp)
+        assertEquals(50, progress.correctCount)
+    }
+
     @Test fun firstRatingsSetExactIntervalsAndRewards() {
         val intervals = listOf(Duration.ofMinutes(10), Duration.ofDays(1), Duration.ofDays(3), Duration.ofDays(7))
         ReviewRating.entries.forEachIndexed { index, rating ->

@@ -9,6 +9,23 @@ class RoutingTest {
     private val user = UUID.randomUUID()
     private val session = AuthState.Confirmed(user, UUID.randomUUID())
 
+    @Test fun incompleteIdentityCannotRestoreProtectedTabs() {
+        val nil = UUID(0, 0)
+        for (invalid in listOf(session.copy(owner = nil), session.copy(epoch = nil))) {
+            val root = rootFor(true, true, invalid)
+            assertEquals(Root.Auth, root)
+            assertFalse(showTabs(root, Profile))
+            assertNull(reminderTarget(root, invalid.owner, "en"))
+        }
+    }
+
+    @Test fun revokedSessionWinsOverRestoredPreferences() {
+        val roots = listOf(session, AuthState.Checking, AuthState.LoggedOut)
+            .map { rootFor(true, true, it) }
+        assertEquals(listOf(Root.Main(session), Root.Loading, Root.Auth), roots)
+        assertFalse(roots.drop(1).any { reminderTarget(it, user, "en") != null })
+    }
+
     @Test fun noPrivateGraphWhileRestoring() {
         assertEquals(Root.Loading, rootFor(false, true, session))
         assertEquals(Root.Loading, rootFor(true, true, AuthState.Checking))

@@ -47,7 +47,10 @@ internal sealed interface Root {
 
 internal fun rootFor(ready: Boolean, onboarded: Boolean, auth: AuthState): Root = when {
     !ready || auth == AuthState.Checking -> Root.Loading
-    auth is AuthState.Confirmed -> Root.Main(auth)
+    auth is AuthState.Confirmed -> {
+        val nil = UUID(0, 0)
+        if (auth.owner == nil || auth.epoch == nil) Root.Auth else Root.Main(auth)
+    }
     onboarded || auth == AuthState.LoggedOut -> Root.Auth
     else -> Root.Startup
 }
