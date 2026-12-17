@@ -33,4 +33,13 @@ include(
     ":data:repository",
     ":worker",
     ":core:designsystem",
+    ":core:presentation",
+    ":feature:onboarding",
+    ":feature:auth",
+    ":feature:home",
+    ":feature:search",
+    ":feature:dictionary",
+    ":feature:learning",
+    ":feature:statistics",
+    ":feature:profile",
 )

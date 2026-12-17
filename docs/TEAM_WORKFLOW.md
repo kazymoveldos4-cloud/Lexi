@@ -2,8 +2,8 @@
 
 | Роль | Ветка | Ответственность |
 | --- | --- | --- |
-| Architect | feature/architecture | app, core/common, core/model, domain, Gradle, интеграция |
-| UI/UX | feature/ui-ux | core/designsystem и будущие feature UI |
+| Architect | feature/architecture | app, core/common, core/model, core/presentation, domain, Gradle, интеграция |
+| UI/UX | feature/ui-ux | core/designsystem и feature/{onboarding,auth,home,search,dictionary,learning,statistics,profile} |
 | Database | feature/database | data/database и worker |
 | Network | feature/network | data/network и data/repository |
 
@@ -26,3 +26,7 @@ git status
 ~~~
 
 Задача test охватывает также JVM-библиотеки. NO-SOURCE означает отсутствие тестов или исходников. Для ручной проверки запускаем app на API 26 и 37 и сверяем градиент, заголовок Lexi и обе строки на казахском.
+
+## Изменения presentation
+
+UI/UX владеет экранами, состояниями и действиями feature. Архитектор отвечает за общие типы core/presentation, граф Gradle и интеграцию в app. Перед изменением общего контракта согласовать сигнатуры и миграцию с архитектором и UI/UX, включить тесты и обновление документации в PR. Сначала интегрировать общий контракт, затем зависимые экраны. Не импортировать соседние feature и data. Правила и недостающие сценарии перечислены в [руководстве](PRESENTATION_ARCHITECTURE.md).
