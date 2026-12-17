@@ -18,3 +18,7 @@ Debug APK находится в app/build/outputs/apk/debug/app-debug.apk. В н
 - [Архитектура](docs/ARCHITECTURE.md), [данные](docs/DATA_CONTRACTS.md), [domain](docs/DOMAIN_CONTRACTS.md) и [DI](docs/DEPENDENCY_INJECTION.md)
 - [Presentation](docs/PRESENTATION_ARCHITECTURE.md) и [навигация](docs/NAVIGATION_ARCHITECTURE.md)
 - [Работа в команде](docs/TEAM_WORKFLOW.md), [проверки](docs/QUALITY_ASSURANCE.md), [GitHub Actions](docs/CI_CD.md) и [безопасность](docs/SECURITY_CHECKLIST.md)
+
+## Передача команде
+
+[Владельцы](docs/MODULE_OWNERSHIP.md) · [UI/UX](docs/handover/UI_UX.md) · [Database](docs/handover/DATABASE.md) · [Network](docs/handover/NETWORK.md) · [Интеграция](docs/INTEGRATION_PLAN.md) · [Защита](docs/ACADEMIC_CHECKLIST.md)

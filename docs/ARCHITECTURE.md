@@ -25,7 +25,7 @@
 
 ## Сборка
 
-Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Android 26. Версии SDK, библиотек и проектных плагинов задаются в gradle/libs.versions.toml. Android-модули используют встроенный Kotlin AGP 9, JVM-модули используют kotlin-jvm. Плагин Compose нужен только app и designsystem.
+Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Android 26. Версии SDK, библиотек и проектных плагинов задаются в gradle/libs.versions.toml. Android-модули используют встроенный Kotlin AGP 9, JVM-модули используют kotlin-jvm. Плагин Compose подключён в app, core/designsystem, core/presentation и восьми feature.
 
 ## Stage 1.2
 
