@@ -1,0 +1,30 @@
+<resources>
+    <string name="welcome_today">Бүгін бір сөз.</string>
+    <string name="welcome_tomorrow">Ертең жаңа мүмкіндік.</string>
+    <string name="welcome_build">0-кезең · Әзірлеу нұсқасы</string>
+    <string name="next_step">Жалғастыру</string>
+    <string name="choose_language">Үйренетін тілді таңдаңыз</string>
+    <string name="english">Ағылшын тілі</string>
+    <string name="spanish">Испан тілі</string>
+    <string name="german">Неміс тілі</string>
+    <string name="french">Француз тілі</string>
+    <string name="turkish">Түрік тілі</string>
+    <string name="korean">Корей тілі</string>
+    <string name="sign_in">Кіру</string>
+    <string name="sign_up">Тіркелу</string>
+    <string name="home">Басты бет</string>
+    <string name="dictionary">Сөздік</string>
+    <string name="statistics">Статистика</string>
+    <string name="profile">Профиль</string>
+    <string name="settings">Баптаулар</string>
+    <string name="search">Іздеу</string>
+    <string name="details">Сөз туралы</string>
+    <string name="learning">Қайталау</string>
+    <string name="result">Сабақ нәтижесі</string>
+    <string name="not_ready">Бұл бөлім әзірленіп жатыр.</string>
+    <string name="invalid_link">Сілтеме жарамсыз.</string>
+    <string name="storage_failed">Тіл таңдауын оқу немесе сақтау мүмкін болмады.</string>
+    <string name="try_again">Қайталап көру</string>
+    <string name="to_home">Басты бетке оралу</string>
+    <string name="loading">Жүктелуде…</string>
+</resources>

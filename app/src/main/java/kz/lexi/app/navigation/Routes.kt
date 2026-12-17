@@ -1,0 +1,71 @@
+package kz.lexi.app.navigation
+
+import java.util.UUID
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kz.lexi.core.model.Language
+
+@Serializable internal data object StartupGraph
+@Serializable internal data object AuthGraph
+@Serializable internal data object MainGraph
+@Serializable internal data object LearningGraph
+
+@Serializable internal data object Welcome
+@Serializable internal data object Onboarding
+@Serializable internal data object SignIn
+@Serializable internal data object SignUp
+internal sealed interface MainTab
+@Serializable internal data object Home : MainTab
+@Serializable internal data object Dictionary : MainTab
+@Serializable internal data object Statistics : MainTab
+@Serializable internal data object Profile : MainTab
+@Serializable internal data object Settings
+@Serializable internal data object Search
+@Serializable internal data class WordDetails(val wordId: String)
+@Serializable internal data class Learning(val languageCode: String)
+@Serializable internal data class LearningResult(val sessionId: String)
+
+internal sealed interface AuthState {
+    data object Checking : AuthState
+    data object Unavailable : AuthState
+    data object SignedOut : AuthState
+    data object LoggedOut : AuthState
+    // Local navigation epoch changes at every new sign-in. Never a credential.
+    data class Confirmed(val owner: UUID, val epoch: UUID) : AuthState
+}
+
+internal interface SessionSource {
+    val state: StateFlow<AuthState>
+}
+
+internal sealed interface Root {
+    data object Loading : Root
+    data object Startup : Root
+    data object Auth : Root
+    data class Main(val session: AuthState.Confirmed) : Root
+}
+
+internal fun rootFor(ready: Boolean, onboarded: Boolean, auth: AuthState): Root = when {
+    !ready || auth == AuthState.Checking -> Root.Loading
+    auth is AuthState.Confirmed -> Root.Main(auth)
+    onboarded || auth == AuthState.LoggedOut -> Root.Auth
+    else -> Root.Startup
+}
+
+internal fun validId(raw: String): UUID? {
+    if (raw.length != 36) return null
+    return try {
+        UUID.fromString(raw).takeIf { it.toString().equals(raw, ignoreCase = true) && it != UUID(0, 0) }
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+internal fun studyLanguage(code: String) = Language.studyLanguages.find { it.code == code }
+
+internal fun showTabs(root: Root, destination: Any?) = root is Root.Main && destination is MainTab
+
+/** Resolve a reminder only after checking the account that scheduled it. */
+internal fun reminderTarget(root: Root, owner: UUID, code: String): Learning? =
+    if (root is Root.Main && root.session.owner == owner && studyLanguage(code) != null)
+        Learning(code) else null
