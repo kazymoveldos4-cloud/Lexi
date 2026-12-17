@@ -23,4 +23,14 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Lexi"
-include(":app")
+include(
+    ":app",
+    ":core:common",
+    ":core:model",
+    ":domain",
+    ":data:network",
+    ":data:database",
+    ":data:repository",
+    ":worker",
+    ":core:designsystem",
+)

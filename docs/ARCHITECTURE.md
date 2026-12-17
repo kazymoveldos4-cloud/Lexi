@@ -1,0 +1,25 @@
+# Архитектура Lexi
+
+Стрелка означает прямую зависимость Gradle. Все связи используют implementation, кроме публичных моделей domain (api).
+
+| Модуль | Тип | Зависит от | Назначение |
+| --- | --- | --- | --- |
+| :app | Android Application | :core:designsystem, :domain, :data:repository, :worker | Точка сборки приложения, связывание реализаций с контрактами, запуск UI |
+| :core:common | JVM | — | Общие утилиты без Android и прикладных зависимостей |
+| :core:model | JVM | — | Чистые Kotlin-модели без аннотаций хранения, транспорта и UI |
+| :core:designsystem | Android Library | — | Общие компоненты Compose, цвета и типографика |
+| :domain | JVM | :core:model, :core:common | Контракты репозиториев и сценарии использования |
+| :data:database | Android Library | — | Локальные сущности и хранение |
+| :data:network | JVM | :core:common | Сетевые источники и DTO без Android |
+| :data:repository | Android Library | :domain, :core:model, :data:database, :data:network | Реализации контрактов и преобразование DTO и сущностей в модели |
+| :worker | Android Library | :domain | Фоновые задачи через контракты domain |
+
+## Границы
+
+В Stage 1.1 библиотеки задают границы сборки. Реализации появятся в следующих этапах. Текущий LexiWelcomeScreen остаётся в app. Для будущих экранов используем MVVM. Compose отображает состояние и передаёт события во ViewModel. ViewModel обращается к domain. Строки интерфейса пишем на казахском и выносим в ресурсы.
+
+Только app выбирает реализации. Worker не импортирует data. Database и network не зависят друг от друга. Типы источников остаются внутри слоя данных. Новое ребро согласуем с архитектором и обновляем таблицу. Если из целевого модуля есть путь обратно к исходному, связь запрещена.
+
+## Сборка
+
+Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Android 26. Версии SDK, библиотек и проектных плагинов задаются в gradle/libs.versions.toml. Android-модули используют встроенный Kotlin AGP 9, JVM-модули используют kotlin-jvm. Плагин Compose нужен только app и designsystem.
