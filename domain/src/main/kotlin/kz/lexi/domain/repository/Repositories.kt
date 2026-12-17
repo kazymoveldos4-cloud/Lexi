@@ -1,0 +1,90 @@
+package kz.lexi.domain.repository
+
+import java.time.*
+import java.util.UUID
+import kz.lexi.core.common.*
+import kz.lexi.core.model.*
+import kotlinx.coroutines.flow.Flow
+import java.net.URI
+
+interface AuthRepository {
+    fun observeCurrentUser(): Flow<User?>
+    suspend fun signUp(email: String, password: String): AppResult<Unit>
+    suspend fun signIn(email: String, password: String): AppResult<User>
+    suspend fun signOut(userId: UUID): AppResult<Unit>
+    suspend fun resetPassword(email: String): AppResult<Unit>
+    suspend fun restoreSession(): AppResult<User?>
+}
+
+interface UserRepository {
+    suspend fun profile(userId: UUID): AppResult<UserProfile>
+    suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile>
+}
+
+enum class SaveOutcome { INSERTED, UPDATED, DUPLICATE }
+
+interface WordRepository {
+    fun observeWords(userId: UUID, language: Language?, query: String): Flow<List<Word>>
+    suspend fun word(userId: UUID, wordId: UUID): AppResult<Word>
+    suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome>
+    suspend fun softDelete(userId: UUID, wordId: UUID, at: Instant): AppResult<Unit>
+}
+
+data class DictionaryEntry(
+    val text: String,
+    val language: Language,
+    val target: Language,
+    val translation: String?,
+    val definition: String?,
+    val transcription: String?,
+    val audioUrl: URI?,
+)
+
+interface DictionaryRepository {
+    suspend fun lookup(query: String, language: Language, target: Language): AppResult<List<DictionaryEntry>>
+}
+
+data class ReviewWrite(
+    val history: ReviewHistory,
+    val expected: WordProgress?,
+    val updated: WordProgress,
+)
+
+interface LearningRepository {
+    suspend fun due(userId: UUID, language: Language, at: Instant): AppResult<List<Word>>
+    suspend fun progress(userId: UUID, wordId: UUID): AppResult<WordProgress?>
+    suspend fun start(session: LearningSession): AppResult<LearningSession>
+    suspend fun session(userId: UUID, sessionId: UUID): AppResult<LearningSession>
+    suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): AppResult<LearningSession>
+    suspend fun history(userId: UUID, sessionId: UUID): AppResult<List<ReviewHistory>>
+    suspend fun event(userId: UUID, eventId: UUID): AppResult<ReviewHistory?>
+
+    /** Deduplicate first, recheck ownership and active session, then compare expected
+     * and insert history + replace progress in one transaction. Return persisted event. */
+    suspend fun commitReview(write: ReviewWrite): AppResult<ReviewHistory>
+}
+
+interface StatisticsRepository {
+    fun daily(userId: UUID, day: LocalDate, zone: ZoneId): Flow<DailyStats>
+    fun totalXp(userId: UUID): Flow<Long>
+    fun streak(userId: UUID, day: LocalDate, zone: ZoneId): Flow<Int>
+    suspend fun period(userId: UUID, from: LocalDate, through: LocalDate, zone: ZoneId): AppResult<List<DailyStats>>
+}
+
+interface SettingsRepository {
+    fun observe(userId: UUID): Flow<UserSettings>
+    suspend fun updateGoal(userId: UUID, reviews: Int): AppResult<Unit>
+    suspend fun updateReminder(userId: UUID, time: LocalTime?): AppResult<Unit>
+    suspend fun updateTranslationLanguage(userId: UUID, language: Language): AppResult<Unit>
+}
+
+enum class SyncState { IDLE, RUNNING, CONFLICT, FAILED }
+enum class Resolution { KEEP_LOCAL, ACCEPT_REMOTE }
+
+interface SyncRepository {
+    fun observe(userId: UUID): Flow<SyncState>
+    suspend fun sync(userId: UUID): AppResult<Unit>
+    suspend fun pendingCount(userId: UUID): AppResult<Int>
+    suspend fun conflicts(userId: UUID): AppResult<List<UUID>>
+    suspend fun resolve(userId: UUID, conflictId: UUID, resolution: Resolution): AppResult<Unit>
+}

@@ -1,6 +1,7 @@
 package kz.lexi.core.model
 
 import java.net.URI
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,8 +37,10 @@ data class WordProgress(
     val masteryPercent: Int,
     val nextReviewAt: Instant?,
     val meta: RecordMeta,
+    val interval: Duration? = null,
 ) {
     init {
+        require(interval == null || (interval > Duration.ZERO && nextReviewAt != null))
         require(correctCount >= 0 && incorrectCount >= 0)
         require(masteryPercent in 0..100)
         require(correctCount > 0 || masteryPercent == 0)
