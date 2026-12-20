@@ -11,6 +11,7 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    fun supabase(): kz.lexi.data.network.client.SupabaseTransport
     @EnglishDictionary fun dictionaryRetrofit(): retrofit2.Retrofit
     @KazakhTranslation fun translationRetrofit(): retrofit2.Retrofit
     fun dictionaryRemote(): kz.lexi.data.repository.DictionaryRemoteSource

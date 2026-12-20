@@ -34,6 +34,10 @@ annotation class PublicApi
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+    @Provides @Singleton fun supabase(json: Json) = kz.lexi.data.network.client.SupabaseTransport(
+        kz.lexi.app.BuildConfig.SUPABASE_URL, kz.lexi.app.BuildConfig.SUPABASE_PUBLISHABLE_KEY, json,
+    )
+
     @Provides @Singleton @EnglishDictionary
     fun dictionary(factory: RetrofitFactory) = factory.create("https://api.dictionaryapi.dev/")
 

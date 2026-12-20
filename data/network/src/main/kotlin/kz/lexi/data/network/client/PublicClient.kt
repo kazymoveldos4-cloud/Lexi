@@ -5,7 +5,7 @@ import kz.lexi.data.network.configuration.Timeouts
 import kz.lexi.data.network.interceptor.PublicPolicy
 import okhttp3.OkHttpClient
 
-fun publicClient(timeouts: Timeouts = Timeouts()): OkHttpClient = OkHttpClient.Builder()
+internal fun clientBuilder(timeouts: Timeouts = Timeouts()) = OkHttpClient.Builder()
     .connectTimeout(timeouts.connectMs.toLong(), MILLISECONDS)
     .readTimeout(timeouts.readMs.toLong(), MILLISECONDS)
     .writeTimeout(timeouts.writeMs.toLong(), MILLISECONDS)
@@ -13,5 +13,7 @@ fun publicClient(timeouts: Timeouts = Timeouts()): OkHttpClient = OkHttpClient.B
     .followRedirects(false)
     .followSslRedirects(false)
     .retryOnConnectionFailure(false)
+
+fun publicClient(timeouts: Timeouts = Timeouts()): OkHttpClient = clientBuilder(timeouts)
     .addInterceptor(PublicPolicy)
     .build()

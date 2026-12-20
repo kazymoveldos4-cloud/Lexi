@@ -1,9 +1,23 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+val localConfig = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+val cloudUrl = localConfig.getProperty("SUPABASE_URL", "").trim()
+val publishable = localConfig.getProperty("SUPABASE_PUBLISHABLE_KEY", "").trim()
+require((cloudUrl.isEmpty() && publishable.isEmpty()) ||
+    (cloudUrl.matches(Regex("https://[a-z0-9]{20}[.]supabase[.]co/?")) &&
+        publishable.matches(Regex("sb_publishable_[A-Za-z0-9_-]{20,128}")))) {
+    "Provide a hosted Supabase URL and publishable key together, or leave both empty."
 }
 
 android {
@@ -16,6 +30,8 @@ android {
         applicationId = "kz.lexi.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
+        buildConfigField("String", "SUPABASE_URL", "\"$cloudUrl\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$publishable\"")
         versionCode = 1
         versionName = "1.0"
 
@@ -35,6 +51,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

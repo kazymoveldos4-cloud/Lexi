@@ -31,6 +31,7 @@ class NetworkRuntimeTest {
 
     @Test fun publicGraphRejectsOriginChangeBeforeTransport() {
         val graph = EntryPointAccessors.fromApplication(ui.activity.application, DebugGraph::class.java)
+        assertSame(graph.supabase(), graph.supabase())
         assertSame(graph.dictionaryRemote(), graph.dictionaryRemote())
         assertNotSame(graph.dictionaryRetrofit(), graph.translationRetrofit())
         assertEquals("https://api.dictionaryapi.dev/", graph.dictionaryRetrofit().baseUrl().toString())
