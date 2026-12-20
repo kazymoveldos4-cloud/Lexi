@@ -51,6 +51,13 @@ abstract class UserDao {
 
     @Query(
         """
+        SELECT * FROM users WHERE id = :userId AND sync_status = 'CONFLICT'
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID): UserEntity?
+
+    @Query(
+        """
         UPDATE users SET sync_status = CASE WHEN :conflict THEN 'CONFLICT' ELSE 'SYNCED' END
         WHERE id = :userId AND sync_status = 'PENDING' AND updated_at = :expectedAt
         """

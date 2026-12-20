@@ -6,6 +6,16 @@ import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
+private const val SESSION_XP_SQL = """
+        SELECT COALESCE(SUM(earned_xp), 0) FROM review_history WHERE user_id = :userId AND deleted_at IS NULL AND session_id = :sessionId
+        """
+
+private const val ACTIVITY_SQL = """
+        SELECT reviewed_at AS reviewedAt, earned_xp AS earnedXp FROM review_history WHERE user_id = :userId AND deleted_at IS NULL
+          AND reviewed_at >= :startInclusive AND reviewed_at < :endExclusive
+        ORDER BY reviewed_at, id
+        """
+
 @Dao
 abstract class StatisticsDao {
     @Query(
@@ -15,12 +25,11 @@ abstract class StatisticsDao {
     )
     abstract fun totalXp(userId: UUID): Flow<Long>
 
-    @Query(
-        """
-        SELECT COALESCE(SUM(earned_xp), 0) FROM review_history WHERE user_id = :userId AND deleted_at IS NULL AND session_id = :sessionId
-        """
-    )
+    @Query(SESSION_XP_SQL)
     abstract suspend fun sessionXp(userId: UUID, sessionId: UUID): Long
+
+    @Query(SESSION_XP_SQL)
+    abstract fun observeSessionXp(userId: UUID, sessionId: UUID): Flow<Long>
 
     @Query(
         """
@@ -30,14 +39,11 @@ abstract class StatisticsDao {
     )
     abstract fun observeTotals(userId: UUID, startInclusive: Instant, endExclusive: Instant): Flow<ReviewTotals>
 
-    @Query(
-        """
-        SELECT reviewed_at AS reviewedAt, earned_xp AS earnedXp FROM review_history WHERE user_id = :userId AND deleted_at IS NULL
-          AND reviewed_at >= :startInclusive AND reviewed_at < :endExclusive
-        ORDER BY reviewed_at, id
-        """
-    )
+    @Query(ACTIVITY_SQL)
     abstract suspend fun activity(userId: UUID, startInclusive: Instant, endExclusive: Instant): List<ReviewActivity>
+
+    @Query(ACTIVITY_SQL)
+    abstract fun observeActivity(userId: UUID, startInclusive: Instant, endExclusive: Instant): Flow<List<ReviewActivity>>
 
     @Query(
         """

@@ -2,7 +2,7 @@
 
 ## Границы модулей
 
-SubmitReviewUseCase получает идентификатор ответа, проверяет квитанцию и передаёт решение SpacedRepetition через LearningRepository.commitReview(ReviewWrite). Интерфейсы Domain не менялись. LocalWrites в :data:repository переводит три поля ReviewWrite в ReviewChange без потерь. Он также переводит WordSave в SaveOutcome. Это внутренний адаптер, готового LearningRepository, проверки сессии Auth и DI пока нет.
+SubmitReviewUseCase получает идентификатор ответа, проверяет квитанцию и передаёт решение SpacedRepetition через LearningRepository.commitReview(ReviewWrite). Интерфейсы Domain не менялись. LocalWrites в :data:repository переводит три поля ReviewWrite в ReviewChange без потерь. Он также переводит WordSave в SaveOutcome. Адаптер подключён через Hilt. LearningRepository и проверка сессии Auth остаются в плане.
 
 DatabaseTransactions в :data:database зависит от LexiDatabase, :core:model и :core:common. Входы — commitReview, initializeAccount и saveWord. Owner передаёт будущий Repository из проверенной сессии независимо от тела запроса. Наличие users не доказывает вход. Прямой вызов записи истории или прогресса из Kotlin Repository закрыт видимостью internal и protected. Snapshot с tombstone доступен внутри модуля через stored. Обычные DAO-чтения остаются owner-scoped. Не передавать UI сырую БД. Другие существующие DAO-записи профиля, настроек и слов сохраняются для отдельных изменений.
 
@@ -38,7 +38,7 @@ sequenceDiagram
 
 ## Снимки, отмена и ошибки
 
-Нулевой expected требует отсутствия строки, включая tombstone. Иначе сравнивается полная Entity через структурное равенство (оба UUID, оба счётчика, mastery, nextReviewAt, interval и вся RecordMeta с syncStatus). Наносекунды сохраняются. updateIfCurrent повторяет проверку и выполняет условный UPDATE по владельцу, слову и updated_at. Совпадение меток нового и старого прогресса не допускается из-за защиты ACK. При остановке или откате часов запись потребует решения на уровне вызывающего кода. Не перезаписывать более свежий прогресс и не пересчитывать ответ автоматически.
+Нулевой expected требует отсутствия строки, включая tombstone. Иначе сравнивается полная Entity через структурное равенство (оба UUID, оба счётчика, mastery, nextReviewAt, interval и вся RecordMeta с syncStatus). Наносекунды сохраняются. updateIfCurrent повторяет проверку и выполняет условный UPDATE по владельцу, слову и updated_at. При равных входных метках нового ответа техническая версия прогресса продвигается на 1 нс для защиты ACK. Более ранняя метка отклоняется. При остановке или откате часов запись потребует решения на уровне вызывающего кода. Не перезаписывать более свежий прогресс и не пересчитывать ответ автоматически.
 
 При несовпадении или результате UPDATE, отличном от 1, выбрасывается внутренний Abort. Исключения покидают withTransaction до формирования Failure. Для SQLiteConstraintException после rollback новое чтение в другой транзакции может подтвердить успешный retry или существующий дубликат. Этот путь не повторяет мутацию. При отмене CancellationException пробрасывается. При отмене после фактического commit повторить с прежним UUID.
 
@@ -78,3 +78,7 @@ adb devices -l
 .\gradlew.bat :data:database:connectedDebugAndroidTest --max-workers=2
 .\gradlew.bat :app:connectedDebugAndroidTest --max-workers=2
 ~~~
+
+## Stage 2.6
+
+См. [граф Hilt, изоляцию данных и правила версий](LOCAL_DATA_SOURCES.md).

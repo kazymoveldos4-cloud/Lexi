@@ -55,6 +55,13 @@ abstract class UserProfileDao {
 
     @Query(
         """
+        SELECT * FROM user_profiles WHERE user_id = :userId AND sync_status = 'CONFLICT'
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID): UserProfileEntity?
+
+    @Query(
+        """
         UPDATE user_profiles SET sync_status = CASE WHEN :conflict THEN 'CONFLICT' ELSE 'SYNCED' END
         WHERE user_id = :userId AND sync_status = 'PENDING' AND updated_at = :expectedAt
         """

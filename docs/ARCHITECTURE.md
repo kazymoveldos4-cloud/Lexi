@@ -4,7 +4,7 @@
 
 | Модуль | Тип | Зависит от | Назначение |
 | --- | --- | --- | --- |
-| :app | Android Application | :core:common, :core:designsystem, :domain, :data:repository, :worker, все :feature:* | Точка сборки приложения, связывание реализаций с контрактами, запуск UI |
+| :app | Android Application | :core:common, :core:designsystem, :domain, :data:database, :data:repository, :worker, все :feature:* | Точка сборки приложения, связывание реализаций с контрактами, запуск UI |
 | :core:presentation | Android Library | :core:common (api) | UDF, загрузка, строки и lifecycle |
 | :feature:onboarding | Android Library | :core:presentation (api), :core:model (api), :core:designsystem | Выбор языка |
 | :feature:auth, home, search, dictionary, learning, statistics, profile | Android Library | :core:presentation (api), :domain (api), :core:designsystem | Контракты независимых экранов |
@@ -46,3 +46,7 @@ Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Andr
 ## Stage 1.6
 
 В app размещены [типизированные графы навигации](NAVIGATION_ARCHITECTURE.md). StartupViewModel проверяет локальное завершение выбора языка и наблюдает опциональный источник сессии. Без подтверждения сессии защищённые маршруты недоступны.
+
+## Stage 2.6
+
+См. [граф Hilt, изоляцию данных и правила версий](LOCAL_DATA_SOURCES.md).

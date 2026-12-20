@@ -11,6 +11,14 @@ import kz.lexi.core.model.Language
 import kz.lexi.data.database.entity.WordEntity
 import kz.lexi.data.database.entity.WordProgressEntity
 
+private const val DUE_COUNT_SQL = """
+        SELECT COUNT(*) FROM words w LEFT JOIN word_progress p
+          ON w.user_id = p.user_id AND w.id = p.word_id
+        WHERE w.user_id = :userId AND w.active_key = 'active' AND w.deleted_at IS NULL
+          AND w.language = :language AND p.deleted_at IS NULL
+          AND (p.next_review_at IS NULL OR p.next_review_at <= :at)
+        """
+
 @Dao
 abstract class WordProgressDao {
     @Insert
@@ -61,16 +69,11 @@ abstract class WordProgressDao {
     )
     abstract suspend fun due(userId: UUID, language: Language, at: Instant): List<WordEntity>
 
-    @Query(
-        """
-        SELECT COUNT(*) FROM words w LEFT JOIN word_progress p
-          ON w.user_id = p.user_id AND w.id = p.word_id
-        WHERE w.user_id = :userId AND w.active_key = 'active' AND w.deleted_at IS NULL
-          AND w.language = :language AND p.deleted_at IS NULL
-          AND (p.next_review_at IS NULL OR p.next_review_at <= :at)
-        """
-    )
+    @Query(DUE_COUNT_SQL)
     abstract suspend fun dueCount(userId: UUID, language: Language, at: Instant): Long
+
+    @Query(DUE_COUNT_SQL)
+    abstract fun observeDueCount(userId: UUID, language: Language, at: Instant): Flow<Long>
 
     @Query(
         """
@@ -116,6 +119,14 @@ abstract class WordProgressDao {
         """
     )
     abstract suspend fun pending(userId: UUID, limit: Int): List<WordProgressEntity>
+
+    @Query(
+        """
+        SELECT * FROM word_progress WHERE user_id = :userId AND sync_status = 'CONFLICT'
+        ORDER BY updated_at, word_id LIMIT CASE WHEN :limit BETWEEN 1 AND 100 THEN :limit ELSE 0 END
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID, limit: Int): List<WordProgressEntity>
 
     @Query(
         """

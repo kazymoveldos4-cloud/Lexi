@@ -48,16 +48,20 @@ abstract class LearningSessionDao {
 
     @Query(
         """
-        UPDATE learning_sessions SET ended_at = :at, updated_at = :at, sync_status = 'PENDING'
+        UPDATE learning_sessions SET ended_at = :at, updated_at = :revision, sync_status = 'PENDING'
         WHERE user_id = :userId AND deleted_at IS NULL AND id = :sessionId AND ended_at IS NULL
-          AND started_at <= :at AND updated_at < :at AND sync_status != 'CONFLICT'
+          AND started_at <= :at AND updated_at < :revision AND sync_status != 'CONFLICT'
         """
     )
-    protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant): Int
+    protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant, revision: Instant): Int
 
     @Transaction
     open suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): LearningSessionEntity? {
-        closeOnce(userId, sessionId, at)
+        val session = getSession(userId, sessionId) ?: return null
+        if (session.endedAt != null) return session
+        if (at < session.startedAt) return null
+        val stamp = kz.lexi.data.database.local.revision(session.meta.updatedAt, at) ?: return null
+        closeOnce(userId, sessionId, at, stamp)
         return getSession(userId, sessionId)?.takeIf { it.endedAt != null }
     }
 
@@ -68,6 +72,14 @@ abstract class LearningSessionDao {
         """
     )
     abstract suspend fun pending(userId: UUID, limit: Int): List<LearningSessionEntity>
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND sync_status = 'CONFLICT'
+        ORDER BY updated_at, id LIMIT CASE WHEN :limit BETWEEN 1 AND 100 THEN :limit ELSE 0 END
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID, limit: Int): List<LearningSessionEntity>
 
     @Query(
         """

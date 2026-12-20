@@ -122,6 +122,14 @@ abstract class WordDao {
 
     @Query(
         """
+        SELECT * FROM words WHERE user_id = :userId AND sync_status = 'CONFLICT'
+        ORDER BY updated_at, id LIMIT CASE WHEN :limit BETWEEN 1 AND 100 THEN :limit ELSE 0 END
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID, limit: Int): List<WordEntity>
+
+    @Query(
+        """
         UPDATE words SET sync_status = CASE WHEN :conflict THEN 'CONFLICT' ELSE 'SYNCED' END
         WHERE user_id = :userId AND id = :recordId AND sync_status = 'PENDING' AND updated_at = :expectedAt
         """

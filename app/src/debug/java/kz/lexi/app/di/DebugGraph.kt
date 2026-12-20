@@ -11,6 +11,10 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    fun database(): kz.lexi.data.database.LexiDatabase
+    fun transactions(): kz.lexi.data.database.transaction.DatabaseTransactions
+    fun storage(): kz.lexi.data.database.local.LocalStorage
+    fun writes(): kz.lexi.data.repository.LocalWrites
     fun clock(): ClockProvider
     fun ids(): IdGenerator
     @IoDispatcher fun io(): CoroutineDispatcher

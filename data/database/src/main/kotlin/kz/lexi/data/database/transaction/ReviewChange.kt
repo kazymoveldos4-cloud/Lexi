@@ -25,7 +25,7 @@ internal fun ReviewChange.problem(owner: UUID): AppError? {
     }
     val at = h.reviewedAt
     if (old != null && (old.wordId != h.wordId || old.meta.deletedAt != null ||
-            old.meta.syncStatus == SyncStatus.CONFLICT || at <= old.meta.updatedAt)) {
+            old.meta.syncStatus == SyncStatus.CONFLICT || at < old.meta.updatedAt || p == old)) {
         return SyncError.CONFLICT
     }
     if (p.wordId != h.wordId || h.earnedXp != h.rating.awardXp ||

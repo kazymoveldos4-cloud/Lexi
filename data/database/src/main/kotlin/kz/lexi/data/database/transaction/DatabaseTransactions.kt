@@ -15,6 +15,7 @@ import kz.lexi.core.common.*
 import kz.lexi.core.model.ReviewHistory
 import kz.lexi.core.model.SyncStatus
 import kz.lexi.data.database.LexiDatabase
+import kz.lexi.data.database.local.revision
 import kz.lexi.data.database.entity.*
 import kz.lexi.data.database.mapper.entity
 import kz.lexi.data.database.mapper.model
@@ -27,18 +28,19 @@ private fun ownerMatches(matches: Boolean) {
     if (!matches) reject(AuthenticationError.FORBIDDEN)
 }
 
-internal fun classifyStorageFailure(error: Exception): AppError = when (error) {
+internal fun classifyStorageFailure(error: Exception, reading: Boolean = false): AppError = when (error) {
     is CancellationException -> throw error
     is Abort -> error.error
     is SQLiteFullException -> StorageError.FULL
     is SQLiteDatabaseCorruptException, is DateTimeException, is IllegalArgumentException -> StorageError.CORRUPTED
     is SQLiteConstraintException -> SyncError.CONFLICT
-    is SQLiteException, is IOException, is IllegalStateException -> StorageError.WRITE
+    is SQLiteException, is IOException, is IllegalStateException ->
+        if (reading) StorageError.READ else StorageError.WRITE
     else -> throw error
 }
 
 /** The caller supplies the authenticated owner independently of the submitted rows. */
-class DatabaseTransactions(private val db: LexiDatabase) {
+class DatabaseTransactions(internal val db: LexiDatabase) {
     private suspend fun <T> atomic(
         onConstraint: (suspend () -> T)? = null,
         write: suspend () -> T,
@@ -83,8 +85,13 @@ class DatabaseTransactions(private val db: LexiDatabase) {
             // Includes tombstones. An absent active projection need not mean an absent PK.
             if (progress.stored(owner, word.id) != expected) reject(SyncError.CONFLICT)
 
+            val proposed = change.updated.entity()
+            val updated = if (expected == null) proposed else {
+                val stamp = revision(expected.meta.updatedAt, proposed.meta.updatedAt)
+                    ?: reject(SyncError.CONFLICT)
+                proposed.copy(meta = proposed.meta.copy(updatedAt = stamp))
+            }
             db.reviewHistoryDao().insert(owner, h.entity())
-            val updated = change.updated.entity()
             if (expected == null) {
                 progress.insert(owner, updated)
             } else if (progress.updateIfCurrent(owner, expected, updated) != 1) {
@@ -125,7 +132,10 @@ class DatabaseTransactions(private val db: LexiDatabase) {
                 words.insert(owner, row)
                 WordSave.INSERTED
             } else {
-                if (words.edit(owner, row) != 1) reject(SyncError.CONFLICT)
+                if (row.meta.updatedAt < previous.meta.updatedAt) reject(SyncError.CONFLICT)
+                val stamp = revision(previous.meta.updatedAt, row.meta.updatedAt) ?: reject(SyncError.CONFLICT)
+                val edit = row.copy(meta = row.meta.copy(updatedAt = stamp))
+                if (words.edit(owner, edit) != 1) reject(SyncError.CONFLICT)
                 WordSave.UPDATED
             }
         }

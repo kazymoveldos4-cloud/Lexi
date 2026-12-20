@@ -50,6 +50,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":domain"))
+    implementation(project(":data:database"))
+    implementation(libs.room.runtime)
     implementation(project(":data:repository"))
     implementation(project(":worker"))
     implementation(project(":feature:onboarding"))

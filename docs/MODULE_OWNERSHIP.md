@@ -4,7 +4,7 @@
 
 |Модуль|Владелец|Зависимости|Назначение и граница API|Можно менять|Приёмка|Тесты|
 |---|---|---|---|---|---|---|
-|:app|A|core:common, core:designsystem, domain, data:repository, worker, все 8 feature|Запуск, внутренние Routes и SessionSource|DI, NavHost, DataStore|Выход очищает стек|Back, restart, смена аккаунта|
+|:app|A|core:common, core:designsystem, domain, data:database, data:repository, worker, все 8 feature|Запуск, внутренние Routes и SessionSource|DI, NavHost, DataStore|Выход очищает стек|Back, restart, смена аккаунта|
 |:core:common|A|—|AppResult, AppError, ClockProvider, IdGenerator|Ошибки и провайдеры|Чистый JVM|Отмена, границы ошибок|
 |:core:model|A|—|Word, User, RecordMeta и модели обучения|Инварианты|Без Entity и DTO|UUID, даты, диапазоны|
 |:core:designsystem|U|—|Общие Compose-компоненты в плане|Тема, типографика, элементы|Без логики feature|Preview, контраст, масштаб|
@@ -26,3 +26,7 @@
 ## Общие файлы
 
 До правки settings.gradle.kts, корневого или модульного build.gradle.kts, gradle/libs.versions.toml, AndroidManifest.xml, Hilt composition root, Navigation, Core Models или Repository Interfaces согласовать с Eldos и затронутыми владельцами один PR и одного редактора на файл. В задаче закрепить поля, обратную совместимость и порядок обновления потребителей. Дождаться интеграции перед следующей пересекающейся правкой. Контракты UI согласуют U и A. Из feature запрещены связи в data и соседние feature. Проверять обратный путь при добавлении каждого ребра.
+
+## Stage 2.6
+
+См. [граф Hilt, изоляцию данных и правила версий](LOCAL_DATA_SOURCES.md).

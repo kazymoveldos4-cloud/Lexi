@@ -366,12 +366,12 @@ SELECT * FROM learning_sessions WHERE user_id = :userId AND deleted_at IS NULL
 ORDER BY started_at DESC, id
 ```
 
-`protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant): Int`
+`protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant, revision: Instant): Int`
 
 ```sql
-UPDATE learning_sessions SET ended_at = :at, updated_at = :at, sync_status = 'PENDING'
+UPDATE learning_sessions SET ended_at = :at, updated_at = :revision, sync_status = 'PENDING'
 WHERE user_id = :userId AND deleted_at IS NULL AND id = :sessionId AND ended_at IS NULL
-  AND started_at <= :at AND updated_at < :at AND sync_status != 'CONFLICT'
+  AND started_at <= :at AND updated_at < :revision AND sync_status != 'CONFLICT'
 ```
 
 `abstract suspend fun pending(userId: UUID, limit: Int): List<LearningSessionEntity>`
@@ -498,3 +498,7 @@ DDL восстановлен из аннотаций Entity для незави�
 |WordDao.pending|Индекс владельца, статуса и updated_at|
 
 Для порядка по дополнительному UUID план может строить временное дерево. Сохраняем стабильность порядка. Перед добавлением индексов измерить реальные объёмы на устройстве. На Stage 2.4 все DAO и конвертеры зарегистрированы, проверен DDL из экспорта. Проверки Flow, привязки параметров и повторного закрытия на Android описаны в [протоколе](DATABASE_TESTING.md).
+
+## Stage 2.6
+
+Для каждой из семи таблиц conflicts выбирает строки владельца со статусом CONFLICT с тем же порядком и лимитом, что pending. observeDueCount, observeSessionXp и observeActivity повторно используют SQL разовых запросов. См. [граф Hilt, изоляцию данных и правила версий](LOCAL_DATA_SOURCES.md).
