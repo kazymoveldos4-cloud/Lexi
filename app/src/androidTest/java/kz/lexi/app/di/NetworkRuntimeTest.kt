@@ -1,0 +1,48 @@
+package kz.lexi.app.di
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
+import kz.lexi.app.MainActivity
+import kz.lexi.app.R
+import kz.lexi.core.common.AppResult
+import kz.lexi.core.common.UnknownError
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import retrofit2.Response
+import retrofit2.http.GET
+import retrofit2.http.Url
+
+class NetworkRuntimeTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    interface Probe {
+        @GET suspend fun load(@Url url: String): Response<List<String>>
+    }
+
+    @Test fun freshLaunchOpensLanguageSelection() {
+        val next = ui.activity.getString(R.string.next_step)
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText(next).assertIsDisplayed().performClick()
+        ui.onNodeWithText(ui.activity.getString(R.string.english)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun publicGraphRejectsOriginChangeBeforeTransport() {
+        val graph = EntryPointAccessors.fromApplication(ui.activity.application, DebugGraph::class.java)
+        val client = graph.publicClient()
+        assertSame(client, graph.publicClient())
+        assertSame(graph.networkExecutor(), graph.networkExecutor())
+        assertSame(graph.retrofitFactory(), graph.retrofitFactory())
+        assertSame(graph.json(), graph.json())
+        assertFalse(client.followRedirects)
+        assertFalse(client.retryOnConnectionFailure)
+        assertEquals(25_000, client.callTimeoutMillis)
+        val probe = graph.retrofitFactory().create("https://127.0.0.1:8443/").create(Probe::class.java)
+        val result = runBlocking {
+            graph.networkExecutor().execute { probe.load("https://127.0.0.1:8444/") }
+        }
+        assertEquals(AppResult.Failure(UnknownError), result)
+    }
+}
