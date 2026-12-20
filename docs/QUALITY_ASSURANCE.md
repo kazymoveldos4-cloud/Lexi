@@ -80,3 +80,11 @@ JVM-тесты проверяют инварианты моделей, ошиб�
 ## Stage 2.7
 
 [Итог проверки Room, ограничения и условия интеграции](DATABASE_FINAL_REPORT.md).
+
+### Подтверждение Android Runtime Validation
+
+20.12.2026 на физическом Samsung Galaxy A56 (SM-A566E), Android 17, выполнены обе задачи connectedDebugAndroidTest. База прошла 36/36 за 47 с, приложение 10/10 за 31 с. Время указано по журналу Gradle. Обе задачи завершились BUILD SUCCESSFUL. Вместе с 110/110 JVM-тестами пройдено 156/156, failures, errors и skipped равны нулю.
+
+В XML из build/outputs/androidTest-results/connected/debug обоих модулей сверены имена классов и методов с @Test. Пропусков и дублей нет. При передаче результата GraphInstrumentedTest.applicationExposesExpectedBindings слушатель AndroidTestResultListener.executionFinished (строка 294) выбросил ArrayIndexOutOfBoundsException. Журнал фиксирует сбой обработки уведомления о завершении, а XML содержит успешный результат этого теста. При повторении проверить полноту XML и сохранить журнал. Причина внутри инструмента не установлена.
+
+Android Runtime Validation выполнена на указанном устройстве. Memory Profiler и LeakCanary на устройстве отдельно не проверялись.
