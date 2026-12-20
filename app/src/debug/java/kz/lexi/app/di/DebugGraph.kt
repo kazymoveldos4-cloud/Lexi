@@ -11,6 +11,9 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    @EnglishDictionary fun dictionaryRetrofit(): retrofit2.Retrofit
+    @KazakhTranslation fun translationRetrofit(): retrofit2.Retrofit
+    fun dictionaryRemote(): kz.lexi.data.repository.DictionaryRemoteSource
     fun json(): kotlinx.serialization.json.Json
     @PublicApi fun publicClient(): okhttp3.OkHttpClient
     fun retrofitFactory(): kz.lexi.data.network.client.RetrofitFactory

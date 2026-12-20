@@ -31,7 +31,7 @@ interface TestApi {
     @POST("sample") suspend fun post(@Body payload: Payload): Response<Payload>
 }
 
-class NetworkTest {
+abstract class LocalHttpsTest {
     companion object {
         private val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost")
             .addSubjectAlternativeName("127.0.0.1").build()
@@ -39,15 +39,13 @@ class NetworkTest {
         private val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
     }
 
-    private val server = MockWebServer()
-    private val executor = NetworkExecutor()
-    private val invalid = AppResult.Failure(ValidationError("response", ValidationError.Reason.INVALID_FORMAT))
-    private fun client(t: Timeouts = Timeouts()) = publicClient(t).newBuilder()
+    protected val server = MockWebServer()
+    protected val executor = NetworkExecutor()
+    protected val invalid = AppResult.Failure(ValidationError("response", ValidationError.Reason.INVALID_FORMAT))
+    protected fun client(t: Timeouts = Timeouts()) = publicClient(t).newBuilder()
         .sslSocketFactory(trust.sslSocketFactory(), trust.trustManager).build()
-    private val http = client()
-    private val factory = RetrofitFactory(http, networkJson())
-    private val api by lazy { service(factory) }
-    private fun service(f: RetrofitFactory) = f.create("https://127.0.0.1:${server.port}/").create(TestApi::class.java)
+    protected val http = client()
+    protected val factory = RetrofitFactory(http, networkJson())
 
     @Before fun start() {
         server.useHttps(tls.sslSocketFactory(), false)
@@ -58,7 +56,14 @@ class NetworkTest {
         server.shutdown()
     }
 
-    private fun json(text: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(text)
+    protected fun json(text: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(text)
+
+    protected val origin get() = "https://127.0.0.1:${server.port}/"
+}
+
+class NetworkTest : LocalHttpsTest() {
+    private val api by lazy { service(factory) }
+    private fun service(f: RetrofitFactory) = f.create(origin).create(TestApi::class.java)
 
     @Test fun unknownFieldsAndNullableDefaults() = runBlocking {
         server.enqueue(json("""{"count":0,"extra":true}"""))
