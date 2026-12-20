@@ -22,6 +22,8 @@ room {
 }
 
 dependencies {
+    implementation(project(":core:model"))
+    testImplementation(libs.junit)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     androidTestImplementation(libs.room.testing)

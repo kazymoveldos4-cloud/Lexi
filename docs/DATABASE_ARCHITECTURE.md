@@ -1,14 +1,14 @@
-# Локальное хранение Lexi · Stage 2.1
+# Локальное хранение Lexi · Stage 2.2
 
 ## Что подключено
 
-Существующая Android Library :data:database сохраняет namespace kz.lexi.data.database и не зависит от других модулей проекта. В [каталоге](../gradle/libs.versions.toml) закреплена стабильная Room 2.8.5 по [AndroidX](https://developer.android.com/jetpack/androidx/releases/room) и [Google Maven](https://dl.google.com/dl/android/maven2/androidx/room/room-runtime/maven-metadata.xml). Минимум Room 2.8 — API 23, у Lexi 26. Конфигурация проекта — Gradle 9.6.0, AGP 9.4.1 со встроенным Kotlin, Compose plugin 2.2.10, KSP 2.3.6, JDK 25, bytecode 11, SDK 37.
+Существующая Android Library :data:database сохраняет namespace kz.lexi.data.database и использует :core:model для Language, ReviewRating и SyncStatus. В [каталоге](../gradle/libs.versions.toml) закреплена стабильная Room 2.8.5 по [AndroidX](https://developer.android.com/jetpack/androidx/releases/room) и [Google Maven](https://dl.google.com/dl/android/maven2/androidx/room/room-runtime/maven-metadata.xml). Минимум Room 2.8 — API 23, у Lexi 26. Конфигурация проекта — Gradle 9.6.0, AGP 9.4.1 со встроенным Kotlin, Compose plugin 2.2.10, KSP 2.3.6, JDK 25, bytecode 11, SDK 37.
 
 [Модуль](../data/database/build.gradle.kts) использует room-runtime, room-compiler через ksp, плагин androidx.room и room-testing, AndroidX JUnit и AndroidJUnitRunner для androidTest. API корутин из room-ktx уже перенесены в runtime. Для наблюдения планируются Flow, для разовых операций suspend. Нет kapt, отдельного Kotlin Android plugin или зависимости от UI. Применение Compose в этом модуле не требуется.
 
 ## Границы пакетов
 
-В src/main/kotlin/kz/lexi/data/database только configuration содержит код. Остальные каталоги зарезервированы в Git.
+В src/main/kotlin/kz/lexi/data/database реализованы configuration, entity и converter. См. [схему](DATABASE_SCHEMA.md). Остальные каталоги зарезервированы в Git.
 
 |Пакет|Назначение|
 |---|---|
@@ -52,4 +52,4 @@ Gradle-плагин направляет экспорт в data/database/schemas
 |2.6|Подключение DI и реальных адаптеров по мере готовности. Проверить смену аккаунта и offline-чтение|
 |2.7|Проверить файловую БД после перезапуска, миграции при наличии следующей версии, logout и интеграцию на API 26 и 37|
 
-Сборка Stage 2.1 проверяет инструменты. SQL, генерация схемы реальной базы, транзакции и работа DAO требуют последующих этапов.
+Stage 2.2 включает JVM-тесты конвертеров. SQL, генерация схемы реальной базы, транзакции и работа DAO требуют последующих этапов.
