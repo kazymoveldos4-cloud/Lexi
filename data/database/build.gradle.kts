@@ -23,6 +23,7 @@ room {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(libs.coroutines.core)
     testImplementation(libs.junit)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
