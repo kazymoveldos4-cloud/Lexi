@@ -68,6 +68,23 @@ class DomainTest {
     private val submit = SubmitReviewUseCase(fake, fake, clock, IdGenerator.RANDOM)
     private val eventId = submit.newEventId()
 
+    @Test fun impossibleScheduleIsRejectedBeforeCommit() = runBlocking {
+        val useCase = SubmitReviewUseCase(fake, fake, ClockProvider { Instant.MAX }, IdGenerator.RANDOM)
+        val result = useCase(owner, fake.session.id, card.id, ReviewRating.GOOD, eventId)
+        assertEquals(invalid("nextReviewAt", ValidationError.Reason.OUT_OF_RANGE), result)
+        assertEquals(0, fake.writes)
+    }
+
+    @Test fun technicalRevisionDoesNotDelayAnotherAnswer() = runBlocking {
+        val prior = SpacedRepetition.calculate(initial, ReviewRating.GOOD, now).progress
+        fake.progress = prior.copy(meta = meta.copy(updatedAt = now.plusNanos(1)))
+        val receipt = (answer() as AppResult.Success).value
+        assertEquals(now, receipt.reviewedAt)
+        assertEquals(now.plus(Duration.ofDays(6)), fake.progress!!.nextReviewAt)
+        assertFalse(prior.copy(nextReviewAt = prior.nextReviewAt!!.plusNanos(1),
+            meta = meta.copy(updatedAt = now.plusNanos(1))).acceptsReviewAt(now))
+    }
+
     private suspend fun answer(rating: ReviewRating = ReviewRating.GOOD, id: UUID = eventId) =
         submit(owner, fake.session.id, card.id, rating, id)
 

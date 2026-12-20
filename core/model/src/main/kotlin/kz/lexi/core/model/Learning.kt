@@ -39,6 +39,13 @@ data class WordProgress(
     val meta: RecordMeta,
     val interval: Duration? = null,
 ) {
+    // The previous review happened at nextReviewAt - interval. Avoid Instant underflow.
+    fun acceptsReviewAt(at: Instant): Boolean {
+        if (at < meta.createdAt) return false
+        if (interval == null || nextReviewAt == null) return at >= meta.updatedAt
+        return Duration.between(at, nextReviewAt) <= interval
+    }
+
     init {
         require(interval == null || (interval > Duration.ZERO && nextReviewAt != null))
         require(correctCount >= 0 && incorrectCount >= 0)

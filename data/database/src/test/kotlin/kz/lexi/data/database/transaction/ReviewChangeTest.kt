@@ -21,6 +21,14 @@ class ReviewChangeTest {
     private val p = WordProgress(owner, event.wordId, 1, 0, 10, at.plus(step), meta, step)
     private val change = ReviewChange(event, null, p)
 
+    @Test fun futureRevisionDoesNotOverrideActualReviewTime() {
+        val prior = p.copy(meta = meta.copy(updatedAt = at.plusNanos(1)))
+        val next = change.copy(expected = prior, updated = p.copy(correctCount = 2))
+        assertNull(next.problem(owner))
+        assertEquals(SyncError.CONFLICT, next.copy(expected =
+            prior.copy(nextReviewAt = at.plus(step).plusNanos(1))).problem(owner))
+    }
+
     @Test fun retryIgnoresDerivedValues() {
         assertTrue(event.matches(event.copy(earnedXp = 5, reviewedAt = at.plusSeconds(1),
             meta = meta.copy(syncStatus = SyncStatus.SYNCED))))

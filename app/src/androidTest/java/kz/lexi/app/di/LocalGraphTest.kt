@@ -104,7 +104,7 @@ class LocalGraphTest {
         local.start(a, session).value()
         assertEquals(1L, local.observeDueCount(a, word.language, at).first().value())
         val initial = WordProgress(a, word.id, 0, 0, 0, null, meta)
-        for (i in 1L..2L) {
+        for (i in 1L..3L) {
             val previous = local.progress(a, word.id).value()
             val rating = ReviewRating.GOOD
             val result = SpacedRepetition.calculate(previous ?: initial, rating, at)
@@ -117,17 +117,17 @@ class LocalGraphTest {
             assertEquals(at.plusNanos(i - 1), stored.meta.updatedAt)
         }
         assertTrue(local.due(a, word.language, at).value().isEmpty())
-        assertEquals(2, local.history(a, session.id).value().size)
-        assertEquals(20L, local.statistics.totalXp(a).first().value())
+        assertEquals(3, local.history(a, session.id).value().size)
+        assertEquals(30L, local.statistics.totalXp(a).first().value())
         assertEquals(0L, local.statistics.totalXp(b).first().value())
-        assertEquals(20L, local.statistics.sessionXp(a, session.id).first().value())
+        assertEquals(30L, local.statistics.sessionXp(a, session.id).first().value())
         val day = at.atZone(zone).toLocalDate()
-        assertEquals(2L, local.statistics.daily(a, day, zone).first().value().reviewCount)
+        assertEquals(3L, local.statistics.daily(a, day, zone).first().value().reviewCount)
         val finished = local.finish(a, session.id, at).value()
         assertEquals(at, finished.endedAt)
         assertEquals(finished, local.finish(a, session.id, at.plusSeconds(5)).value())
         local.softDelete(a, word.id).value()
-        assertEquals(20L, local.statistics.totalXp(a).first().value())
+        assertEquals(30L, local.statistics.totalXp(a).first().value())
     }
 
     @Test fun staleAcknowledgementCannotClearTombstone() = isolated { local, writes ->

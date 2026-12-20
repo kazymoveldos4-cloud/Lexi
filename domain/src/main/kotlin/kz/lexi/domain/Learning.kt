@@ -37,7 +37,7 @@ object SpacedRepetition {
     private val cap = Duration.ofDays(365)
 
     fun calculate(current: WordProgress, rating: ReviewRating, at: Instant): ReviewDecision {
-        require(current.meta.deletedAt == null && at >= current.meta.updatedAt)
+        require(current.meta.deletedAt == null && current.acceptsReviewAt(at))
         val (base, change) = when (rating) {
             ReviewRating.AGAIN -> Duration.ofMinutes(10) to -20
             ReviewRating.HARD -> Duration.ofDays(1) to 5
@@ -106,10 +106,14 @@ class SubmitReviewUseCase(
         val current = previous ?: WordProgress(userId, wordId, 0, 0, 0, null, meta)
         if (current.userId != userId || current.wordId != wordId) return forbidden
         if (current.meta.deletedAt != null || current.meta.syncStatus == SyncStatus.CONFLICT ||
-            now < current.meta.updatedAt || now < session.startedAt || now < word.meta.createdAt) return conflict
+            !current.acceptsReviewAt(now) || now < session.startedAt || now < word.meta.createdAt) return conflict
         val count = if (rating.isCorrect) current.correctCount else current.incorrectCount
         if (count == Int.MAX_VALUE) return invalid("count", ValidationError.Reason.OUT_OF_RANGE)
-        val decision = SpacedRepetition.calculate(current, rating, now)
+        val decision = try {
+            SpacedRepetition.calculate(current, rating, now)
+        } catch (_: DateTimeException) {
+            return invalid("nextReviewAt", ValidationError.Reason.OUT_OF_RANGE)
+        }
         val history = ReviewHistory(eventId, userId, sessionId, wordId, rating, decision.xp, now, meta)
         return learning.commitReview(ReviewWrite(history, previous, decision.progress))
     }

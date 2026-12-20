@@ -50,3 +50,7 @@ Gradle Wrapper 9.6.0, JDK 25, байткод JVM 11. SDK 37, минимум Andr
 ## Stage 2.6
 
 См. [граф Hilt, изоляцию данных и правила версий](LOCAL_DATA_SOURCES.md).
+
+## Stage 2.7
+
+[Итог проверки Room, ограничения и условия интеграции](DATABASE_FINAL_REPORT.md).

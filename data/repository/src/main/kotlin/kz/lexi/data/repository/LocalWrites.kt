@@ -14,14 +14,16 @@ import kz.lexi.domain.repository.SaveOutcome
 /** Adapter for future repositories, after session verification. */
 class LocalWrites(private val database: DatabaseTransactions) {
     suspend fun commitReview(owner: UUID, write: ReviewWrite): AppResult<ReviewHistory> =
-        database.commitReview(owner, ReviewChange(write.history, write.expected, write.updated))
+        database.commitReview(owner, write.change())
 
     suspend fun saveWord(owner: UUID, word: Word): AppResult<SaveOutcome> =
-        database.saveWord(owner, word.entity()).map {
-            when (it) {
-                WordSave.INSERTED -> SaveOutcome.INSERTED
-                WordSave.UPDATED -> SaveOutcome.UPDATED
-                WordSave.DUPLICATE -> SaveOutcome.DUPLICATE
-            }
-        }
+        database.saveWord(owner, word.entity()).map { it.outcome() }
+}
+
+internal fun ReviewWrite.change() = ReviewChange(history, expected, updated)
+
+internal fun WordSave.outcome() = when (this) {
+    WordSave.INSERTED -> SaveOutcome.INSERTED
+    WordSave.UPDATED -> SaveOutcome.UPDATED
+    WordSave.DUPLICATE -> SaveOutcome.DUPLICATE
 }
