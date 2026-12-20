@@ -11,6 +11,10 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    fun json(): kotlinx.serialization.json.Json
+    @PublicApi fun publicClient(): okhttp3.OkHttpClient
+    fun retrofitFactory(): kz.lexi.data.network.client.RetrofitFactory
+    fun networkExecutor(): kz.lexi.data.network.error.NetworkExecutor
     fun database(): kz.lexi.data.database.LexiDatabase
     fun transactions(): kz.lexi.data.database.transaction.DatabaseTransactions
     fun storage(): kz.lexi.data.database.local.LocalStorage
