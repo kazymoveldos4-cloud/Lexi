@@ -10,7 +10,7 @@
 |:core:designsystem|U|—|Общие Compose-компоненты в плане|Тема, типографика, элементы|Без логики feature|Preview, контраст, масштаб|
 |:core:presentation|A|core:common|UiState, UiAction, LoadState, collectUiState|Общие UI-контракты|Отмена устаревшего запроса|Гонки, ошибки|
 |:domain|A|core:common, core:model|8 интерфейсов, 19 сценариев, SpacedRepetition|Правила и контракты|Детерминированный расчёт|Время, повторы, XP|
-|:data:database|D|core:model|Entity, конвертеры и будущие DAO|Схема, индексы, миграции|Атомарная запись|Room, rollback, два владельца|
+|:data:database|D|core:model, core:common|Entity, DAO и транзакции|Схема, индексы, миграции|Атомарная запись|Room, rollback, два владельца|
 |:data:network|N|core:common|Будущие HTTP-клиенты и DTO|Транспорт и Auth|Нет утечек токенов|Timeout, 429, отмена|
 |:data:repository|N|domain, core:model, data:database, data:network|Реализации domain в плане|Мапперы и синхронизация|Room остаётся источником чтения|Offline, конфликт, повтор|
 |:worker|D|domain|Будущие фоновые задачи|Расписание и уведомления|Проверка владельца|Отмена, смена зоны|

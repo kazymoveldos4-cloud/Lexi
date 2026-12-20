@@ -16,17 +16,18 @@ Room 2.8.5 через KSP создал LexiDatabase_Impl, UserDao_Impl, UserProf
 
 - Локальная генерация и сборка DAO через KSP прошли. Изменение видимости методов не потребовалось.
 - На независимой SQLite 3.45.3 применены createSql таблиц и индексов из экспорта, подготовлены 53 текста @Query. Проверены выборки, владелец, связи, дубликаты, даты, статистика, ACK, soft deletion и сохранение истории. Это не исполняет Android-код сгенерированных DAO.
-- В database-debug-androidTest.apk проверены четыре класса тестов, AndroidJUnitRunner и побайтовое совпадение assets/kz.lexi.data.database.LexiDatabase/1.json с экспортом. При подготовке устройства в adb отсутствовали. Из 20 инструментальных тестов выполнено 0. Runtime-результаты не подтверждены.
+- В database-debug-androidTest.apk проверены четыре исходных класса тестов Stage 2.4, AndroidJUnitRunner и побайтовое совпадение assets/kz.lexi.data.database.LexiDatabase/1.json с экспортом. При подготовке устройства в adb отсутствовали. Из 36 инструментальных тестов выполнено 0. Runtime-результаты не подтверждены.
 
 ## Android-тесты
 
-Исходники в data/database/src/androidTest/kotlin/kz/lexi/data/database. AndroidJUnit4 и ApplicationProvider используют контекст тестируемого приложения. Fixtures создают два синтетических аккаунта без авторизации. Для каждого из 19 тестов MemoryFixture создаёт отдельный Room.inMemoryDatabaseBuilder и закрывает базу в @After. Корутины выполняются на Dispatchers.IO с реальным тайм-аутом 30 секунд. Подписки читаются через first или Channel с отменой и join в finally. Допустимы повторные выдачи при инвалидации всей таблицы.
+Исходники в data/database/src/androidTest/kotlin/kz/lexi/data/database. AndroidJUnit4 и ApplicationProvider используют контекст тестируемого приложения. Fixtures создают два синтетических аккаунта без авторизации. Для каждого из 35 тестов MemoryFixture создаёт отдельный Room.inMemoryDatabaseBuilder и закрывает базу в @After. Корутины выполняются на Dispatchers.IO с реальным тайм-аутом 30 секунд. Подписки читаются через first или Channel с отменой и join в finally. Допустимы повторные выдачи при инвалидации всей таблицы.
 
 |Класс|Число|Проверяемое поведение|
 |---|---:|---|
 |SchemaTest|3|Семь таблиц без служебных, DAO, user_version, FK, foreign_key_check, уникальные индексы, asset, профиль и nullable-настройки|
 |WordStorageTest|9|Два владельца, три отказа SQLiteConstraintException на составных FK, Unicode и литералы, дубли, правки, tombstone и XP, Flow, очереди и ACK|
 |LearningStorageTest|7|Due и наносекунды, сравнение снимка, повтор finish, UUID, Long XP, удалённые события, DST и Flow|
+|AtomicWritesTest|16|[Транзакции](DATABASE_TRANSACTIONS.md), повтор, конкуренция, откат и защита XP|
 |PersistenceTest|1|Слово, URI, метаданные, прогресс и Duration после закрытия и повторного открытия временного файла|
 
 PersistenceTest создаёт имя lexi-test-<UUID>.db и удаляет только его через context.deleteDatabase в finally. Внутренние вставки и тестовые изменения deleted_at подготавливают состояние без публичной операции начисления XP. Они не заменяют атомарный ReviewWrite. Проверка owner ID не подтверждает Auth. Для sync всё ещё требуется монотонный updated_at, перенос между устройствами потребует согласованных ревизий.

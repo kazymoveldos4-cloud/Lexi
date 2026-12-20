@@ -251,7 +251,7 @@ WHERE user_id = :userId AND id = :recordId AND sync_status = 'PENDING' AND updat
 
 ### [WordProgressDao](../data/database/src/main/kotlin/kz/lexi/data/database/dao/WordProgressDao.kt)
 
-LearningRepository.progress, due, GetDueWords и подготовка SubmitReview. PK прогресса и UNIQUE владельца и слова. LEFT JOIN оставляет слова без прогресса, исключает soft-deleted прогресс через WHERE, включает NULL расписания и срок ≤ at. Подсчёт использует тот же предикат. Сортировка по сроку и UUID. При активном слове и удалённом прогрессе вставка с тем же PK запрещена. На 2.5 различать отсутствие и tombstone. Внутренний updateIfCurrent сверяет весь снимок и условно пишет по версии. Проверку и запись обязательно выполнять в общей транзакции с историей.
+LearningRepository.progress, due, GetDueWords и подготовка SubmitReview. PK прогресса и UNIQUE владельца и слова. LEFT JOIN оставляет слова без прогресса, исключает soft-deleted прогресс через WHERE, включает NULL расписания и срок ≤ at. Подсчёт использует тот же предикат. Сортировка по сроку и UUID. При активном слове и удалённом прогрессе вставка с тем же PK запрещена. Внутренний stored читает snapshot вместе с tombstone. Внутренний updateIfCurrent сверяет весь снимок и условно пишет по версии. Проверку и запись обязательно выполнять в общей транзакции с историей.
 
 - `internal suspend fun insert(userId: UUID, row: WordProgressEntity)`
 - `internal suspend fun updateIfCurrent(userId: UUID, expected: WordProgressEntity, row: WordProgressEntity): Int`
@@ -390,7 +390,7 @@ WHERE user_id = :userId AND id = :recordId AND sync_status = 'PENDING' AND updat
 
 ### [ReviewHistoryDao](../data/database/src/main/kotlin/kz/lexi/data/database/dao/ReviewHistoryDao.kt)
 
-LearningRepository.event, history, SubmitReview и будущий commitReview. event видит и tombstone для защиты UUID. Остальная история только активная. Индексы владельца со словом, сессией или временем. Внутренний insert доступен только модулю. На 2.5 до вставки проверить идентичность входа при совпадении UUID, владельца, слово, язык и открытую сессию, затем атомарно записать событие и прогресс. Другое содержимое при том же UUID означает конфликт.
+LearningRepository.event, history, SubmitReview и [commitReview](DATABASE_TRANSACTIONS.md). event видит и tombstone для защиты UUID. Остальная история только активная. Индексы владельца со словом, сессией или временем. Внутренний insert доступен только модулю. До вставки необходимо проверить идентичность входа при совпадении UUID, владельца, слово, язык и открытую сессию, затем атомарно записать событие и прогресс. Другое содержимое при том же UUID означает конфликт.
 
 - `internal suspend fun insert(userId: UUID, row: ReviewHistoryEntity)`
 

@@ -38,11 +38,11 @@ object SpacedRepetition {
 
     fun calculate(current: WordProgress, rating: ReviewRating, at: Instant): ReviewDecision {
         require(current.meta.deletedAt == null && at >= current.meta.updatedAt)
-        val (base, xp, change) = when (rating) {
-            ReviewRating.AGAIN -> Triple(Duration.ofMinutes(10), 0, -20)
-            ReviewRating.HARD -> Triple(Duration.ofDays(1), 5, 5)
-            ReviewRating.GOOD -> Triple(Duration.ofDays(3), 10, 10)
-            ReviewRating.EASY -> Triple(Duration.ofDays(7), 15, 15)
+        val (base, change) = when (rating) {
+            ReviewRating.AGAIN -> Duration.ofMinutes(10) to -20
+            ReviewRating.HARD -> Duration.ofDays(1) to 5
+            ReviewRating.GOOD -> Duration.ofDays(3) to 10
+            ReviewRating.EASY -> Duration.ofDays(7) to 15
         }
         val previous = current.interval?.coerceAtMost(cap)
         val interval = if (!rating.isCorrect || previous == null) base
@@ -55,7 +55,7 @@ object SpacedRepetition {
             meta = current.meta.copy(updatedAt = at, syncStatus = SyncStatus.PENDING),
             interval = interval,
         )
-        return ReviewDecision(progress, xp)
+        return ReviewDecision(progress, rating.awardXp)
     }
 }
 

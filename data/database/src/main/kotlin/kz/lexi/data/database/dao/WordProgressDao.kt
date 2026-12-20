@@ -98,6 +98,8 @@ abstract class WordProgressDao {
         at: Instant,
     ): Int
 
+    internal suspend fun stored(userId: UUID, wordId: UUID) = snapshot(userId, wordId)
+
     internal suspend fun updateIfCurrent(userId: UUID, expected: WordProgressEntity, row: WordProgressEntity): Int {
         require(row.userId == userId && expected.userId == userId && expected.wordId == row.wordId)
         require(expected.meta.createdAt == row.meta.createdAt && row.meta.deletedAt == null)

@@ -71,4 +71,4 @@ JVM-тесты проверяют инварианты моделей, ошиб�
 
 ## Room v1
 
-[Протокол Database](DATABASE_TESTING.md) разделяет проверку генератора, SQLite и 20 Android-тестов. Для подтверждения выполнения на устройстве нужен отчёт connectedDebugAndroidTest модуля data/database.
+[Протокол Database](DATABASE_TESTING.md) разделяет проверку генератора, SQLite и 36 Android-тестов с учётом [транзакций](DATABASE_TRANSACTIONS.md). Для подтверждения выполнения на устройстве нужен отчёт connectedDebugAndroidTest модуля data/database.

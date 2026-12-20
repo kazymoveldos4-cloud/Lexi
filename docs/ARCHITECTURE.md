@@ -12,7 +12,7 @@
 | :core:model | JVM | — | Чистые Kotlin-модели без аннотаций хранения, транспорта и UI |
 | :core:designsystem | Android Library | — | Общие компоненты Compose, цвета и типографика |
 | :domain | JVM | :core:model, :core:common | Контракты репозиториев и сценарии использования |
-| :data:database | Android Library | :core:model | Локальные сущности и хранение |
+| :data:database | Android Library | :core:model, :core:common | Локальные сущности и хранение |
 | :data:network | JVM | :core:common | Сетевые источники и DTO без Android |
 | :data:repository | Android Library | :domain, :core:model, :data:database, :data:network | Реализации контрактов и преобразование DTO и сущностей в модели |
 | :worker | Android Library | :domain | Фоновые задачи через контракты domain |
