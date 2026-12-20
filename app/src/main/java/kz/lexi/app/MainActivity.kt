@@ -16,20 +16,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import androidx.compose.ui.res.stringResource
+import kz.lexi.app.navigation.LexiApp
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             MaterialTheme {
-                LexiWelcomeScreen()
+                LexiApp()
             }
         }
     }
 }
 
 @Composable
-fun LexiWelcomeScreen() {
+fun LexiWelcomeScreen(onContinue: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -48,7 +53,7 @@ fun LexiWelcomeScreen() {
             modifier = Modifier.padding(24.dp)
         ) {
             Text(
-                text = "Lexi",
+                text = stringResource(R.string.app_name),
                 fontSize = 72.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -57,13 +62,13 @@ fun LexiWelcomeScreen() {
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Бүгін бір сөз.",
+                text = stringResource(R.string.welcome_today),
                 fontSize = 22.sp,
                 color = Color.White
             )
 
             Text(
-                text = "Ертең жаңа мүмкіндік.",
+                text = stringResource(R.string.welcome_tomorrow),
                 fontSize = 22.sp,
                 color = Color.White
             )
@@ -71,10 +76,16 @@ fun LexiWelcomeScreen() {
             Spacer(modifier = Modifier.height(40.dp))
 
             Text(
-                text = "Stage 0 · Development Build",
+                text = stringResource(R.string.welcome_build),
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.8f)
             )
+        }
+        TextButton(
+            onClick = onContinue,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+        ) {
+            Text(stringResource(R.string.next_step), color = Color.White)
         }
     }
 }

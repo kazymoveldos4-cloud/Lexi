@@ -1,0 +1,91 @@
+package kz.lexi.data.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import java.time.Instant
+import java.util.UUID
+import kz.lexi.core.model.Language
+import kz.lexi.data.database.entity.LearningSessionEntity
+
+@Dao
+abstract class LearningSessionDao {
+    @Insert
+    protected abstract suspend fun insertRow(row: LearningSessionEntity)
+
+    suspend fun insert(userId: UUID, row: LearningSessionEntity) {
+        require(row.userId == userId && row.meta.deletedAt == null)
+        require(row.meta.syncStatus == kz.lexi.core.model.SyncStatus.PENDING)
+        require(row.endedAt == null)
+        insertRow(row)
+    }
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND deleted_at IS NULL AND id = :sessionId
+        """
+    )
+    abstract suspend fun getSession(userId: UUID, sessionId: UUID): LearningSessionEntity?
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND deleted_at IS NULL
+          AND (:language IS NULL OR language = :language) AND ended_at IS NULL
+        ORDER BY started_at DESC, id
+        """
+    )
+    abstract suspend fun activeSessions(userId: UUID, language: Language?): List<LearningSessionEntity>
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND deleted_at IS NULL
+          AND (:language IS NULL OR language = :language) AND ended_at IS NOT NULL
+        ORDER BY started_at DESC, id
+        """
+    )
+    abstract suspend fun history(userId: UUID, language: Language?): List<LearningSessionEntity>
+
+    @Query(
+        """
+        UPDATE learning_sessions SET ended_at = :at, updated_at = :revision, sync_status = 'PENDING'
+        WHERE user_id = :userId AND deleted_at IS NULL AND id = :sessionId AND ended_at IS NULL
+          AND started_at <= :at AND updated_at < :revision AND sync_status != 'CONFLICT'
+        """
+    )
+    protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant, revision: Instant): Int
+
+    @Transaction
+    open suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): LearningSessionEntity? {
+        val session = getSession(userId, sessionId) ?: return null
+        if (session.endedAt != null) return session
+        if (at < session.startedAt) return null
+        val stamp = kz.lexi.data.database.local.revision(session.meta.updatedAt, at) ?: return null
+        closeOnce(userId, sessionId, at, stamp)
+        return getSession(userId, sessionId)?.takeIf { it.endedAt != null }
+    }
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND sync_status = 'PENDING'
+        ORDER BY updated_at, id LIMIT CASE WHEN :limit BETWEEN 1 AND 100 THEN :limit ELSE 0 END
+        """
+    )
+    abstract suspend fun pending(userId: UUID, limit: Int): List<LearningSessionEntity>
+
+    @Query(
+        """
+        SELECT * FROM learning_sessions WHERE user_id = :userId AND sync_status = 'CONFLICT'
+        ORDER BY updated_at, id LIMIT CASE WHEN :limit BETWEEN 1 AND 100 THEN :limit ELSE 0 END
+        """
+    )
+    abstract suspend fun conflicts(userId: UUID, limit: Int): List<LearningSessionEntity>
+
+    @Query(
+        """
+        UPDATE learning_sessions SET sync_status = CASE WHEN :conflict THEN 'CONFLICT' ELSE 'SYNCED' END
+        WHERE user_id = :userId AND id = :recordId AND sync_status = 'PENDING' AND updated_at = :expectedAt
+        """
+    )
+    abstract suspend fun acknowledge(userId: UUID, recordId: UUID, expectedAt: Instant, conflict: Boolean): Int
+}

@@ -1,0 +1,15 @@
+<resources>
+    <string name="lexi_offline">Интернетке қосылмағансыз. Байланысты тексеріңіз.</string>
+    <string name="lexi_timeout">Жауап күту уақыты аяқталды. Қайталап көріңіз.</string>
+    <string name="lexi_empty">Нәтиже табылмады.</string>
+    <string name="lexi_login">Аккаунтыңызға кіріңіз.</string>
+    <string name="lexi_denied">Бұл әрекетке рұқсатыңыз жоқ.</string>
+    <string name="lexi_limit">Сұрау тым көп. Сәлден кейін қайталап көріңіз.</string>
+    <string name="lexi_server">Серверде қате пайда болды. Кейінірек қайталап көріңіз.</string>
+    <string name="lexi_invalid">Енгізілген деректерді тексеріңіз.</string>
+    <string name="lexi_storage">Құрылғыдағы деректерді оқу немесе сақтау мүмкін болмады.</string>
+    <string name="lexi_conflict">Өзгерістер бір-біріне қайшы келеді. Сақталатын нұсқаны таңдаңыз.</string>
+    <string name="lexi_unknown">Қате пайда болды. Қайталап көріңіз.</string>
+    <string name="lexi_missing">Сұралған дерек табылмады.</string>
+    <string name="lexi_sync">Деректерді синхрондау мүмкін болмады.</string>
+</resources>
