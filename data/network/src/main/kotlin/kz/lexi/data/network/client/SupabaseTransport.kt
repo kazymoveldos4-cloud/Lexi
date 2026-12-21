@@ -1,37 +1,21 @@
 package kz.lexi.data.network.client
 
 import kotlinx.serialization.json.Json
-import kz.lexi.core.common.*
+import kz.lexi.data.network.auth.AuthApi
 import kz.lexi.data.network.interceptor.BlockedRequest
+import kz.lexi.data.network.remote.PostgrestApi
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
-import retrofit2.Retrofit
-
-import kz.lexi.data.network.auth.AuthApi
 import okhttp3.RequestBody
 import okio.BufferedSink
-import okhttp3.ResponseBody
-import retrofit2.Response
-import retrofit2.http.*
+import retrofit2.Retrofit
 
-internal interface RestApi {
-    @GET("{table}")
-    suspend fun read(@Path("table") table: String, @Header("Authorization") token: String): Response<ResponseBody>
-}
 class SupabaseTransport(url: String, key: String, json: Json) {
-    private var authenticated: RestApi? = null
+    internal var authenticated: PostgrestApi? = null
+        private set
     var auth: AuthApi? = null
         private set
-
-    suspend fun read(table: String, access: String, executor: kz.lexi.data.network.error.NetworkExecutor) =
-        executor.execute { request(table, access) }.map { body -> body.use { it.string() } }
-
-    private suspend fun request(table: String, access: String): Response<ResponseBody> {
-        if (table !in setOf("user_profiles", "user_settings", "words", "word_progress", "learning_sessions", "review_history") ||
-            access.isBlank()) throw BlockedRequest()
-        return (authenticated ?: throw BlockedRequest()).read(table, "Bearer $access")
-    }
 
     val rest: Retrofit? = if (url.isEmpty() && key.isEmpty()) null else {
         require(url.matches(Regex("https://[a-z0-9]{20}[.]supabase[.]co/?"))) { "Invalid Supabase URL" }
@@ -44,7 +28,7 @@ class SupabaseTransport(url: String, key: String, json: Json) {
             return RetrofitFactory(scoped, json).create("$origin$path")
         }
         auth = scoped("auth/v1/").create(AuthApi::class.java)
-        authenticated = scoped("rest/v1/").create(RestApi::class.java)
+        authenticated = scoped("rest/v1/").create(PostgrestApi::class.java)
         val client = clientBuilder().addInterceptor { chain ->
             chain.proceed(chain.request().forSupabase(origin, key))
         }.build()
@@ -63,7 +47,20 @@ internal fun Request.scoped(origin: HttpUrl, key: String, path: String): Request
     val bearer = headers("Authorization")
     if (if (needsToken) bearer.size != 1 || !bearer.single().startsWith("Bearer ") else bearer.isNotEmpty())
         throw BlockedRequest()
-    if (!auth && (path != "rest/v1/" || method != "GET")) throw BlockedRequest()
+    if (!auth) {
+        val allowed = when (method) {
+            "GET" -> route in setOf("", "user_profiles", "user_settings", "words", "word_progress",
+                "learning_sessions", "review_history")
+            "POST" -> route in setOf("user_profiles", "user_settings", "words", "learning_sessions",
+                "rpc/commit_review", "rpc/finish_session")
+            "PATCH" -> route in setOf("user_profiles", "user_settings", "words") &&
+                url.queryParameter("user_id")?.startsWith("eq.") == true &&
+                url.queryParameter("server_revision")?.startsWith("eq.") == true &&
+                (route != "words" || url.queryParameter("id")?.startsWith("eq.") == true)
+            else -> false
+        }
+        if (path != "rest/v1/" || !allowed) throw BlockedRequest()
+    }
     if (auth && when (route) {
             "user" -> method !in setOf("GET", "PUT")
             "signup", "verify", "token", "logout", "recover", "resend" -> method != "POST"

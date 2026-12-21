@@ -142,6 +142,24 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
         assertNull(manager.active.value)
     }
 
+    @Test fun logoutAndSameOwnerReloginDiscardLateResults() = runBlocking {
+        auth.signIn(email, password)
+        repeat(2) { attempt ->
+            val resume = CompletableDeferred<Unit>()
+            val late = async(start = CoroutineStart.UNDISPATCHED) {
+                manager.authorized(owner) {
+                    resume.await()
+                    AppResult.Success(Unit)
+                }
+            }
+            auth.signOut(owner)
+            if (attempt == 1) auth.signIn(email, password)
+            resume.complete(Unit)
+            assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), late.await())
+            if (attempt == 0) auth.signIn(email, password)
+        }
+    }
+
     @Test fun switchInvalidatesRequests() = runBlocking {
         auth.signIn(email, password)
         val old = owner

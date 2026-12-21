@@ -11,6 +11,13 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    fun userRemoteSource(): kz.lexi.data.network.remote.UserRemoteSource
+    fun settingsRemoteSource(): kz.lexi.data.network.remote.SettingsRemoteSource
+    fun wordRemoteSource(): kz.lexi.data.network.remote.WordRemoteSource
+    fun progressRemoteSource(): kz.lexi.data.network.remote.ProgressRemoteSource
+    fun sessionRemoteSource(): kz.lexi.data.network.remote.SessionRemoteSource
+    fun reviewRemoteSource(): kz.lexi.data.network.remote.ReviewRemoteSource
+    fun remoteChanges(): kz.lexi.data.network.remote.RemoteChanges
     fun supabase(): kz.lexi.data.network.client.SupabaseTransport
     @EnglishDictionary fun dictionaryRetrofit(): retrofit2.Retrofit
     @KazakhTranslation fun translationRetrofit(): retrofit2.Retrofit

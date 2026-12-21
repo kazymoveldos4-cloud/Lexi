@@ -2,9 +2,11 @@
 
 ## Границы и зависимости
 
-:data:network остаётся Kotlin JVM с bytecode 11. Из проектных модулей ему нужен только :core:common. :app собирает граф, :data:repository в будущем свяжет API с существующими контрактами Domain. Android Context и Room в сетевом модуле отсутствуют.
+:data:network остаётся Kotlin JVM с bytecode 11. Из проектных модулей ему нужны :core:common и :core:model. :app собирает граф, :data:repository в будущем свяжет API с существующими контрактами Domain. Android Context и Room в сетевом модуле отсутствуют.
 
 [Retrofit 3.0.0](https://github.com/square/retrofit/releases/tag/3.0.0) использует OkHttp 4.12.0. Конвертер converter-kotlinx-serialization взят из того же релиза. Минимумы [Retrofit](https://github.com/square/retrofit) и [OkHttp](https://github.com/square/okhttp/blob/parent-4.12.0/README.md) допускают Java 8 и Android API 21. Цели проекта JVM 11 и API 26 выше этих минимумов. [kotlinx.serialization JSON 1.9.0](https://github.com/Kotlin/kotlinx.serialization/releases/tag/v1.9.0) согласован с существующим core 1.9.0 и Kotlin 2.2.10. Coroutines 1.9.0 и JUnit 4.13.2 сохранены. MockWebServer и okhttp-tls 4.12.0 доступны только тестам.
+
+В Stage 3.6 добавлены [авторизованные источники PostgREST](REMOTE_DATA_SOURCES.md).
 
 ## Использование
 

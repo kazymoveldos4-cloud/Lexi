@@ -50,8 +50,8 @@ POST token?grant_type=refresh_token выполняется под Mutex. Пос�
 новая пара сохраняется до GET user. Поколение сессии препятствует возврату
 устаревшего ответа после смены владельца или выхода. Автоповторов POST нет.
 Dictionary и Translation используют отдельные публичные клиенты.
-Supabase Auth и REST ограничены HTTPS origin проекта. REST допускает только
-GET разрешённых таблиц с access token. Синхронизация в этот этап не входит.
+Supabase Auth и REST ограничены HTTPS origin проекта. REST с access token ограничен
+[разрешёнными маршрутами и методами](REMOTE_DATA_SOURCES.md). Синхронизация в этот этап не входит.
 
 После успешного GET user менеджер сохраняет вместе с токенами номер
 загрузки Android и SystemClock.elapsedRealtime() в миллисекундах. Время

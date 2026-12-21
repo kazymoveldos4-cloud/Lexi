@@ -12,6 +12,7 @@ import kz.lexi.app.BuildConfig
 import kz.lexi.core.common.ClockProvider
 import kz.lexi.data.database.local.LocalStorage
 import kz.lexi.data.network.auth.*
+import kz.lexi.data.network.remote.*
 import kz.lexi.data.network.client.SupabaseTransport
 import kz.lexi.data.network.error.NetworkExecutor
 import kz.lexi.data.repository.auth.*
@@ -27,7 +28,15 @@ object SessionModule {
         SessionManager(remote, AndroidSessionVault(context, BuildConfig.SUPABASE_URL), RoomAccounts(local, clock), clock, AndroidBootClock(context))
 
     @Provides @Singleton fun rest(manager: SessionManager, transport: SupabaseTransport, executor: NetworkExecutor) =
-        AccountRest(manager, transport, executor)
+        AccountRest.client(manager, transport, executor)
+
+    @Provides @Singleton fun userRemoteSource(client: RemoteClient) = UserRemoteSource(client)
+    @Provides @Singleton fun settingsRemoteSource(client: RemoteClient) = SettingsRemoteSource(client)
+    @Provides @Singleton fun wordRemoteSource(client: RemoteClient) = WordRemoteSource(client)
+    @Provides @Singleton fun progressRemoteSource(client: RemoteClient) = ProgressRemoteSource(client)
+    @Provides @Singleton fun sessionRemoteSource(client: RemoteClient) = SessionRemoteSource(client)
+    @Provides @Singleton fun reviewRemoteSource(client: RemoteClient) = ReviewRemoteSource(client)
+    @Provides @Singleton fun remoteChanges(client: RemoteClient) = RemoteChanges(client)
 
     @Provides @Singleton fun auth(remote: AuthRemote, manager: SessionManager): AuthRepository =
         SupabaseAuthRepository(remote, manager)
