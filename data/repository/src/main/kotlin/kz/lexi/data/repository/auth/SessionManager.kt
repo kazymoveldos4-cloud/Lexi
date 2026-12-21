@@ -10,7 +10,13 @@ import kz.lexi.core.common.*
 import kz.lexi.core.model.User
 import kz.lexi.data.network.auth.*
 
-class SavedSession(val tokens: Tokens, val verifiedAt: Long)
+data class BootTime(val boot: Int, val millis: Long) {
+    init { require(boot >= 0 && millis >= 0) }
+}
+
+fun interface BootClock { fun sample(): BootTime? }
+
+class SavedSession(val tokens: Tokens, val verifiedAt: Long, val anchor: BootTime? = null)
 
 interface SessionVault {
     suspend fun read(): SavedSession?
@@ -30,6 +36,7 @@ class SessionManager(
     private val vault: SessionVault,
     private val accounts: LocalAccounts,
     private val clock: ClockProvider,
+    private val bootClock: BootClock,
 ) {
     private val lock = Mutex()
     private val refreshLock = Mutex()
@@ -42,6 +49,12 @@ class SessionManager(
     private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
     private val storageFailure = AppResult.Failure(StorageError.WRITE)
     private fun now() = clock.now().epochSecond
+
+    private fun withinGrace(session: SavedSession): Boolean {
+        val then = session.anchor ?: return false
+        val current = bootClock.sample() ?: return false
+        return current.boot == then.boot && current.millis - then.millis in 0 until Duration.ofHours(24).toMillis()
+    }
 
     private suspend fun erase(): Boolean {
         generation++
@@ -66,7 +79,7 @@ class SessionManager(
             if (local is AppResult.Failure) return@withLock local
             val user = (local as AppResult.Success).value
             if (user.id != tokens.owner) return@withLock denied
-            if (!persist(SavedSession(tokens, now()))) return@withLock storageFailure
+            if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
             generation++
             pendingVerification = false
             mutable.value = ActiveAccount(user, UUID.randomUUID(), false)
@@ -117,7 +130,7 @@ class SessionManager(
         val (ticket, previous) = lock.withLock {
             val account = mutable.value ?: return AppResult.Success(null)
             val old = saved ?: return denied
-            if (!pendingVerification && !account.offline && old.tokens.expiresAt > now() + 60) return AppResult.Success(account.user)
+            if (!pendingVerification && !account.offline && withinGrace(old) && old.tokens.expiresAt > now() + 60) return AppResult.Success(account.user)
             generation to old
         }
         checkSession(ticket, previous)
@@ -138,7 +151,7 @@ class SessionManager(
                 lock.withLock {
                     if (generation != ticket) return@withLock false
                     pendingVerification = true
-                    persist(SavedSession(tokens, previous.verifiedAt))
+                    persist(SavedSession(tokens, previous.verifiedAt, previous.anchor))
                 }
             }
             if (!committed) return storageFailure
@@ -153,7 +166,7 @@ class SessionManager(
                 erase()
                 return@withLock user
             }
-            if (!persist(SavedSession(tokens, now()))) return@withLock storageFailure
+            if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
             pendingVerification = false
             val epoch = mutable.value?.epoch ?: UUID.randomUUID()
             mutable.value = ActiveAccount((user as AppResult.Success).value, epoch, false)
@@ -168,7 +181,7 @@ class SessionManager(
     private suspend fun failed(ticket: Long, previous: SavedSession, failure: AppResult.Failure): AppResult<User?> =
         lock.withLock {
             if (ticket != generation) return@withLock denied
-            if (transient(failure) && now() - previous.verifiedAt in 0 until Duration.ofHours(24).seconds) {
+            if (transient(failure) && withinGrace(previous)) {
                 val local = accounts.existing(previous.tokens.owner)
                 if (local is AppResult.Success && local.value.id == previous.tokens.owner) {
                     mutable.value = ActiveAccount(local.value, mutable.value?.epoch ?: UUID.randomUUID(), true)

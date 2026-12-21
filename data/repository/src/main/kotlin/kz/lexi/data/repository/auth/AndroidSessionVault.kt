@@ -13,6 +13,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kz.lexi.data.network.auth.Tokens
 
+class AndroidBootClock(context: Context) : BootClock {
+    // A process cannot span a reboot. An unavailable counter disables offline access.
+    private val boot = try {
+        android.provider.Settings.Global.getInt(context.contentResolver,
+            android.provider.Settings.Global.BOOT_COUNT, -1)
+    } catch (_: SecurityException) { -1 }
+
+    override fun sample() = if (boot < 0) null else BootTime(boot, android.os.SystemClock.elapsedRealtime())
+}
+
 class AndroidSessionVault(context: Context, private val project: String,
     private val alias: String = "lexi-session-v1",
 ) : SessionVault {
@@ -39,7 +49,14 @@ class AndroidSessionVault(context: Context, private val project: String,
         try {
             DataInputStream(bytes.inputStream()).use {
                 val owner = UUID(it.readLong(), it.readLong())
-                val session = SavedSession(Tokens(it.readUTF(), it.readUTF(), it.readLong(), owner), it.readLong())
+                val tokens = Tokens(it.readUTF(), it.readUTF(), it.readLong(), owner)
+                val verifiedAt = it.readLong()
+                // Legacy vaults must obtain a new online verification first.
+                val anchor = if (it.available() == 0) null else {
+                    require(it.readInt() == 2)
+                    BootTime(it.readInt(), it.readLong())
+                }
+                val session = SavedSession(tokens, verifiedAt, anchor)
                 require(it.available() == 0)
                 session
             }
@@ -61,6 +78,11 @@ class AndroidSessionVault(context: Context, private val project: String,
             it.writeUTF(tokens.refresh)
             it.writeLong(tokens.expiresAt)
             it.writeLong(value.verifiedAt)
+            value.anchor?.let { anchor ->
+                it.writeInt(2)
+                it.writeInt(anchor.boot)
+                it.writeLong(anchor.millis)
+            }
         }
         val bytes = output.toByteArray()
         val sealed = try { cipher.iv + cipher.doFinal(bytes) } finally { bytes.fill(0) }

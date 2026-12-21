@@ -23,7 +23,11 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
     private var changed = false
     private val email = "local@example.invalid"
     private val password = "test-only-password"
-    private val manager = SessionManager(this, this, this, clock)
+    private var boot = 1
+    private var elapsed = 100L
+    private val uptime = BootClock { if (boot >= 0) BootTime(boot, elapsed) else null }
+    private fun restart() = SessionManager(this, this, this, clock, uptime)
+    private val manager = restart()
     private val auth = SupabaseAuthRepository(this, manager)
     private fun grant() = Tokens("a$rotations", "r$rotations", time + 300, owner)
     override suspend fun read(): SavedSession? {
@@ -92,7 +96,7 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
 
     @Test fun immediateSignupAndRestart() = runBlocking {
         auth.signUp(email, password)
-        val restart = SessionManager(this@SessionTest, this@SessionTest, this@SessionTest, clock)
+        val restart = restart()
         restart.restore()
         assertEquals(owner, restart.active.value?.user?.id)
         assertEquals(1, known.size)
@@ -150,11 +154,53 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
         assertEquals(owner, saved?.tokens?.owner)
     }
 
+    @Test fun rollbackCannotReopenExpiredGraceAcrossProcesses() = runBlocking {
+        auth.signIn(email, password)
+        failure = AppResult.Failure(NetworkError.Offline)
+        val anchor = saved?.anchor
+        elapsed += 86_399_999
+        time += 172800
+        val before = restart()
+        before.restore()
+        assertEquals(true, before.active.value?.offline)
+        assertEquals(anchor, saved?.anchor)
+        elapsed++
+        time = 1001
+        before.maintain()
+        assertNull(before.active.value)
+        val again = restart()
+        again.restore()
+        assertNull(again.active.value)
+        assertTrue(known.contains(owner))
+    }
+
+    @Test fun rebootMissingCounterAndLegacyVaultRequireOnlineCheck() = runBlocking {
+        auth.signIn(email, password)
+        failure = AppResult.Failure(NetworkError.Offline)
+        for ((count, ticks) in listOf(1 to 99L, 2 to 999L, -1 to 100L)) {
+            boot = count
+            elapsed = ticks
+            val next = restart()
+            next.restore()
+            assertNull(next.active.value)
+        }
+        boot = 2
+        saved = SavedSession(checkNotNull(saved).tokens, time)
+        val legacy = restart()
+        legacy.restore()
+        assertNull(legacy.active.value)
+        failure = null
+        legacy.restore()
+        assertEquals(2, saved?.anchor?.boot)
+        assertEquals(owner, legacy.active.value?.user?.id)
+    }
+
     @Test fun offlineGraceIsBounded() = runBlocking {
         auth.signIn(email, password)
         failure = AppResult.Failure(NetworkError.Offline)
         manager.restore()
         assertEquals(true, manager.active.value?.offline)
+        elapsed += 86_400_000
         time += 86400
         manager.maintain()
         assertNull(manager.active.value)

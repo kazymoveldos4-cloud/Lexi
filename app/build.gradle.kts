@@ -39,6 +39,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("lexiIsolatedTests").orNull == "true") {
+                applicationIdSuffix = ".instrumentation"
+            }
+        }
         release {
             optimization {
                 enable = false

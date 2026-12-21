@@ -24,7 +24,7 @@ object SessionModule {
         SupabaseAuth(transport.auth, executor, json, clock)
 
     @Provides @Singleton fun manager(@ApplicationContext context: Context, remote: AuthRemote, local: LocalStorage, clock: ClockProvider) =
-        SessionManager(remote, AndroidSessionVault(context, BuildConfig.SUPABASE_URL), RoomAccounts(local, clock), clock)
+        SessionManager(remote, AndroidSessionVault(context, BuildConfig.SUPABASE_URL), RoomAccounts(local, clock), clock, AndroidBootClock(context))
 
     @Provides @Singleton fun rest(manager: SessionManager, transport: SupabaseTransport, executor: NetworkExecutor) =
         AccountRest(manager, transport, executor)

@@ -15,7 +15,7 @@ class SessionVaultTest {
         val name = "lexi-test-" + UUID.randomUUID()
         val vault = AndroidSessionVault(context, "local", name)
         val file = File(context.noBackupFilesDir, name)
-        val session = SavedSession(Tokens("test-access", "test-refresh", 1000, UUID.randomUUID()), 500)
+        val session = SavedSession(Tokens("test-access", "test-refresh", 1000, UUID.randomUUID()), 500, checkNotNull(AndroidBootClock(context).sample()))
         try {
             vault.write(session)
             val bytes = file.readBytes()
@@ -32,6 +32,7 @@ class SessionVaultTest {
             assertTrue(session.tokens.refresh == restored.tokens.refresh)
             assertEquals(session.tokens.expiresAt, restored.tokens.expiresAt)
             assertEquals(session.verifiedAt, restored.verifiedAt)
+            assertEquals(session.anchor, restored.anchor)
             val wrongProject = AndroidSessionVault(context, "other", name)
             assertTrue(runCatching { wrongProject.read() }.isFailure)
             file.writeBytes(bytes.copyOf(bytes.size - 1))
