@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import kz.lexi.feature.auth.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.*
@@ -27,7 +28,10 @@ internal fun LexiApp() {
     } else if (root == Root.Loading) {
         Page(R.string.loading) { CircularProgressIndicator() }
     } else {
-        LexiHost(root, vm::complete)
+        val form: AuthViewModel = viewModel()
+        LaunchedEffect(root) { if (root is Root.Main) form.clearForm() }
+        val state by form.state.collectAsStateWithLifecycle()
+        LexiHost(root, vm::complete, form = state, send = form::submit, logout = vm::logout)
     }
 }
 
@@ -76,6 +80,9 @@ private fun Tabs(nav: NavHostController, root: Root) {
 internal fun LexiHost(
     root: Root,
     complete: (Language) -> Unit,
+    form: AuthUiState = AuthUiState(),
+    send: (AuthUiAction) -> Unit = { it.wipe() },
+    logout: (UUID) -> Unit = {},
     dictionary: @Composable (() -> Unit, (UUID) -> Unit) -> Unit = { search, _ ->
         Placeholder(R.string.dictionary) { Action(R.string.search, search) }
     },
@@ -83,6 +90,7 @@ internal fun LexiHost(
         Placeholder(R.string.learning)
     },
 ) {
+    val currentForm by androidx.compose.runtime.rememberUpdatedState(form)
     val start: Any = when (root) {
         Root.Startup -> StartupGraph
         Root.Auth -> AuthGraph
@@ -106,17 +114,11 @@ internal fun LexiHost(
                         composable<Onboarding> { OnboardingRoute(complete) }
                     }
                     Root.Auth -> navigation<AuthGraph>(startDestination = SignIn) {
-                        composable<SignIn> { source ->
-                            Placeholder(R.string.sign_in) {
-                                Action(R.string.sign_up) { nav.open(source, SignUp) }
+                        composable<SignIn> {
+                            androidx.activity.compose.BackHandler(currentForm.step != AuthStep.Login) {
+                                send(AuthUiAction.Open(AuthStep.Login))
                             }
-                        }
-                        composable<SignUp> { source ->
-                            Placeholder(R.string.sign_up) {
-                                Action(R.string.sign_in) {
-                                    if (nav.active(source)) nav.popBackStack<SignIn>(inclusive = false)
-                                }
-                            }
+                            AuthPanel(currentForm, stringResource(R.string.sign_in), stringResource(R.string.sign_up), send)
                         }
                     }
                     is Root.Main -> {
@@ -141,6 +143,8 @@ internal fun LexiHost(
                             composable<Profile> { source ->
                                 Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
+                                    if (root.session.offline) Text("Офлайн режим")
+                                    Button(onClick = { logout(root.session.owner) }) { Text("Шығу") }
                                 }
                             }
                             composable<Settings> { Placeholder(R.string.settings) }

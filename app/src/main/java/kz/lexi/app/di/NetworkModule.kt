@@ -42,7 +42,7 @@ object NetworkModule {
     fun dictionary(factory: RetrofitFactory) = factory.create("https://api.dictionaryapi.dev/")
 
     @Provides @Singleton @KazakhTranslation
-    fun translation(factory: RetrofitFactory) = factory.create("https://api.mymemory.translated.net/")
+    fun translation(json: Json) = RetrofitFactory(publicClient(), json).create("https://api.mymemory.translated.net/")
 
     @Provides @Singleton fun dictionaryApi(@EnglishDictionary retrofit: Retrofit): DictionaryApi =
         retrofit.create(DictionaryApi::class.java)

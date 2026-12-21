@@ -6,14 +6,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.BindsOptionalOf
-import dagger.Module
-import dagger.hilt.InstallIn
-import dagger.hilt.components.SingletonComponent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
-import java.util.Optional
+import kz.lexi.domain.repository.AuthRepository
+import kz.lexi.data.repository.auth.SessionManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
@@ -23,31 +22,49 @@ import kz.lexi.core.model.Language
 private val Context.startupStore by preferencesDataStore("lexi_startup")
 private val languageKey = stringPreferencesKey("onboarding_language")
 
-@Module
-@InstallIn(SingletonComponent::class)
-internal interface SessionModule {
-    @BindsOptionalOf fun session(): SessionSource
-}
-
 @HiltViewModel
 internal class StartupViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    source: Optional<SessionSource>,
-) : ViewModel() {
+    private val sessions: SessionManager,
+    private val repository: AuthRepository,
+) : ViewModel(), SessionSource {
     private val store = context.startupStore
-    private val auth = source.orElse(null)?.state ?: MutableStateFlow<AuthState>(AuthState.Unavailable)
+    private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
+    override val state = auth.asStateFlow()
     private val local = MutableStateFlow<Language?>(null)
     private val ready = MutableStateFlow(false)
     private val failure = MutableStateFlow(false)
     val failed = failure.asStateFlow()
-    val root = combine(ready, local, auth) { loaded, language, session ->
+    val root = combine(ready, local, state) { loaded, language, session ->
         rootFor(loaded, language != null, session)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
 
     private var work: Job? = null
     private var pending: Language? = null
 
-    init { retry() }
+    init {
+        retry()
+        viewModelScope.launch {
+            repository.restoreSession()
+            launch {
+                while (isActive) {
+                    delay(30_000)
+                    sessions.maintain()
+                }
+            }
+            sessions.active.collect { account ->
+                auth.value = when {
+                    account != null -> AuthState.Confirmed(account.user.id, account.epoch, account.offline)
+                    auth.value is AuthState.Confirmed -> AuthState.LoggedOut
+                    else -> AuthState.SignedOut
+                }
+            }
+        }
+    }
+
+    fun logout(owner: java.util.UUID) {
+        viewModelScope.launch { repository.signOut(owner) }
+    }
 
     fun complete(language: Language) {
         if (language !in Language.studyLanguages || local.value != null || pending != null) return

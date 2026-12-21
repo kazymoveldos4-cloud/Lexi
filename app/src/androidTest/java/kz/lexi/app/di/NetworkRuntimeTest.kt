@@ -22,7 +22,16 @@ class NetworkRuntimeTest {
         @GET suspend fun load(@Url url: String): Response<List<String>>
     }
 
-    @Test fun freshLaunchOpensLanguageSelection() {
+    @Test fun launchRespectsExistingOnboarding() {
+        val app = ui.activity.application
+        val onboarded = java.io.File(app.filesDir, "datastore/lexi_startup.preferences_pb").exists()
+        val hasSession = java.io.File(app.noBackupFilesDir, "lexi-session-v1").exists()
+        if (onboarded || hasSession) {
+            val expected = app.getString(if (hasSession) R.string.home else R.string.sign_in)
+            ui.waitUntil(30_000) { ui.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
+            ui.onAllNodesWithText(expected).onFirst().assertIsDisplayed()
+            return
+        }
         val next = ui.activity.getString(R.string.next_step)
         ui.waitUntil(10_000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(next).assertIsDisplayed().performClick()

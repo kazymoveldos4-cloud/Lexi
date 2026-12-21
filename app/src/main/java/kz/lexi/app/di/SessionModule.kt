@@ -1,0 +1,34 @@
+package kz.lexi.app.di
+
+import android.content.Context
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+import kotlinx.serialization.json.Json
+import kz.lexi.app.BuildConfig
+import kz.lexi.core.common.ClockProvider
+import kz.lexi.data.database.local.LocalStorage
+import kz.lexi.data.network.auth.*
+import kz.lexi.data.network.client.SupabaseTransport
+import kz.lexi.data.network.error.NetworkExecutor
+import kz.lexi.data.repository.auth.*
+import kz.lexi.domain.repository.AuthRepository
+
+@Module
+@InstallIn(SingletonComponent::class)
+object SessionModule {
+    @Provides @Singleton fun remote(transport: SupabaseTransport, executor: NetworkExecutor, json: Json, clock: ClockProvider): AuthRemote =
+        SupabaseAuth(transport.auth, executor, json, clock)
+
+    @Provides @Singleton fun manager(@ApplicationContext context: Context, remote: AuthRemote, local: LocalStorage, clock: ClockProvider) =
+        SessionManager(remote, AndroidSessionVault(context, BuildConfig.SUPABASE_URL), RoomAccounts(local, clock), clock)
+
+    @Provides @Singleton fun rest(manager: SessionManager, transport: SupabaseTransport, executor: NetworkExecutor) =
+        AccountRest(manager, transport, executor)
+
+    @Provides @Singleton fun auth(remote: AuthRemote, manager: SessionManager): AuthRepository =
+        SupabaseAuthRepository(remote, manager)
+}

@@ -1,0 +1,187 @@
+package kz.lexi.data.repository.auth
+
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.*
+import kz.lexi.core.common.*
+import kz.lexi.core.model.*
+import kz.lexi.data.network.auth.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class SessionTest : AuthRemote, SessionVault, LocalAccounts {
+    private var time = 1000L
+    private val clock = ClockProvider { Instant.ofEpochSecond(time) }
+    private var owner = UUID.randomUUID()
+    private var saved: SavedSession? = null
+    private val known = mutableSetOf<UUID>()
+    private var corrupt = false
+    private var rotations = 0
+    private var blocked = CompletableDeferred<Unit>().apply { complete(Unit) }
+    private var failure: AppResult.Failure? = null
+    private var pending = false
+    private var changed = false
+    private val email = "local@example.invalid"
+    private val password = "test-only-password"
+    private val manager = SessionManager(this, this, this, clock)
+    private val auth = SupabaseAuthRepository(this, manager)
+    private fun grant() = Tokens("a$rotations", "r$rotations", time + 300, owner)
+    override suspend fun read(): SavedSession? {
+        check(!corrupt)
+        return saved
+    }
+    override suspend fun write(value: SavedSession) { saved = value }
+    override suspend fun clear() { saved = null }
+    override suspend fun initialize(owner: UUID): AppResult<User> {
+        known.add(owner)
+        return existing(owner)
+    }
+    override suspend fun existing(owner: UUID): AppResult<User> {
+        check(owner in known)
+        return AppResult.Success(User(owner, RecordMeta(clock.now(), clock.now())))
+    }
+    override suspend fun signup(email: String, password: String) = AppResult.Success(if (pending) null else grant())
+    override suspend fun login(email: String, password: String) = failure ?: AppResult.Success(grant())
+    override suspend fun verify(email: String, code: String, recovery: Boolean) =
+        if (code in listOf("123456", "01234567", "0123456789")) AppResult.Success(grant()) else AppResult.Failure(AuthenticationError.UNAUTHORIZED)
+    override suspend fun refresh(token: String): AppResult<Tokens> {
+        rotations++
+        blocked.await()
+        return failure ?: AppResult.Success(grant())
+    }
+    private var cancelIdentity = false
+    override suspend fun current(access: String): AppResult<UUID> {
+        if (cancelIdentity) throw CancellationException()
+        return failure ?: AppResult.Success(owner)
+    }
+
+    @Test fun cancellationAfterRotationKeepsNewPair() = runBlocking {
+        auth.signIn(email, password)
+        time += 300
+        cancelIdentity = true
+        assertTrue(runCatching { manager.maintain() }.exceptionOrNull() is CancellationException)
+        assertEquals("r1", saved?.tokens?.refresh)
+        cancelIdentity = false
+        manager.maintain()
+        assertEquals(1, rotations)
+    }
+    override suspend fun logout(access: String) = AppResult.Success(Unit)
+    override suspend fun recover(email: String) = AppResult.Success(Unit)
+    override suspend fun resend(email: String) = AppResult.Success(Unit)
+    override suspend fun change(access: String, password: String): AppResult<Unit> {
+        changed = true
+        return AppResult.Success(Unit)
+    }
+
+    @Test fun timeoutCannotCreateAnAccount() = runBlocking {
+        failure = AppResult.Failure(NetworkError.Timeout)
+        assertTrue(auth.signIn(email, password) is AppResult.Failure)
+        assertNull(saved)
+        assertTrue(known.isEmpty())
+    }
+
+    @Test fun confirmationRequired() = runBlocking {
+        pending = true
+        assertTrue(auth.signUp(email, password) is AppResult.Success)
+        assertTrue(auth.confirmEmail(email, "654321") is AppResult.Failure)
+        assertNull(saved)
+        assertTrue(known.isEmpty())
+        auth.confirmEmail(email, "123456")
+        assertEquals(owner, manager.active.value?.user?.id)
+    }
+
+    @Test fun immediateSignupAndRestart() = runBlocking {
+        auth.signUp(email, password)
+        val restart = SessionManager(this@SessionTest, this@SessionTest, this@SessionTest, clock)
+        restart.restore()
+        assertEquals(owner, restart.active.value?.user?.id)
+        assertEquals(1, known.size)
+    }
+
+    @Test fun emailCodesKeepLeadingZerosAndRejectInvalidLengths() = runBlocking {
+        for (invalid in listOf("12345", "12345678901", "12345x")) {
+            val result = auth.confirmEmail(email, invalid)
+            assertTrue(result is AppResult.Failure && result.error is ValidationError)
+        }
+        assertTrue(auth.confirmEmail(email, "01234567") is AppResult.Success)
+        assertTrue(auth.finishRecovery(email, "0123456789", password) is AppResult.Success)
+    }
+
+    @Test fun recoveryDoesNotSignIn() = runBlocking {
+        auth.resetPassword(email)
+        auth.finishRecovery(email, "123456", password)
+        assertTrue(changed)
+        assertNull(saved)
+        assertNull(manager.active.value)
+    }
+
+    @Test fun singleFlight() = runBlocking {
+        auth.signIn(email, password)
+        time += 290
+        blocked = CompletableDeferred()
+        val jobs = List(8) { async(start = CoroutineStart.UNDISPATCHED) { manager.maintain() } }
+        blocked.complete(Unit)
+        jobs.awaitAll()
+        assertEquals(1, rotations)
+        assertEquals("r1", saved?.tokens?.refresh)
+    }
+
+    @Test fun logoutWins() = runBlocking {
+        auth.signIn(email, password)
+        time += 300
+        blocked = CompletableDeferred()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { manager.maintain() }
+        auth.signOut(owner)
+        blocked.complete(Unit)
+        job.join()
+        assertNull(saved)
+        assertNull(manager.active.value)
+    }
+
+    @Test fun switchInvalidatesRequests() = runBlocking {
+        auth.signIn(email, password)
+        val old = owner
+        val result = manager.authorized(old) {
+            owner = UUID.randomUUID()
+            auth.signIn(email, password)
+        }
+        assertTrue(result is AppResult.Failure)
+        assertTrue(auth.signOut(old) is AppResult.Failure)
+        assertEquals(owner, saved?.tokens?.owner)
+    }
+
+    @Test fun offlineGraceIsBounded() = runBlocking {
+        auth.signIn(email, password)
+        failure = AppResult.Failure(NetworkError.Offline)
+        manager.restore()
+        assertEquals(true, manager.active.value?.offline)
+        time += 86400
+        manager.maintain()
+        assertNull(manager.active.value)
+    }
+
+    @Test fun rejectedRefreshClearsSession() = runBlocking {
+        auth.signIn(email, password)
+        failure = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
+        time += 300
+        manager.restore()
+        assertNull(saved)
+        assertNull(manager.active.value)
+    }
+
+    @Test fun corruptStorageFailsClosed() = runBlocking {
+        corrupt = true
+        assertTrue(manager.restore() is AppResult.Failure)
+        assertNull(manager.active.value)
+    }
+
+    @Test fun cancellationReleasesRefreshLock() = runBlocking {
+        auth.signIn(email, password)
+        time += 300
+        blocked = CompletableDeferred()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { manager.maintain() }
+        job.cancelAndJoin()
+        blocked.complete(Unit)
+        assertTrue(manager.maintain() is AppResult.Success)
+    }
+}

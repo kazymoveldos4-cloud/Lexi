@@ -14,15 +14,17 @@ import retrofit2.Response
 
 /** For JSON endpoints with a required response body. Empty search results are a valid payload. */
 class NetworkExecutor {
-    suspend fun <T : Any> execute(request: suspend () -> Response<T>): AppResult<T> {
+    suspend fun <T : Any> execute(
+        onError: (Response<*>) -> AppError = { classifyHttpError(it.code()) },
+        request: suspend () -> Response<T>,
+    ): AppResult<T> {
         val invalid = ValidationError("response", ValidationError.Reason.INVALID_FORMAT)
         return try {
             currentCoroutineContext().ensureActive()
             val response = request()
             currentCoroutineContext().ensureActive()
             if (!response.isSuccessful) {
-                response.errorBody()?.close()
-                AppResult.Failure(classifyHttpError(response.code()))
+                try { AppResult.Failure(onError(response)) } finally { response.errorBody()?.close() }
             } else response.body()?.let { AppResult.Success(it) } ?: AppResult.Failure(invalid)
         } catch (e: CancellationException) {
             throw e

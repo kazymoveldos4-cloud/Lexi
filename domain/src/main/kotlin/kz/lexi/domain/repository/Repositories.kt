@@ -14,6 +14,9 @@ interface AuthRepository {
     suspend fun signOut(userId: UUID): AppResult<Unit>
     suspend fun resetPassword(email: String): AppResult<Unit>
     suspend fun restoreSession(): AppResult<User?>
+    suspend fun confirmEmail(email: String, code: String): AppResult<User>
+    suspend fun resendCode(email: String): AppResult<Unit>
+    suspend fun finishRecovery(email: String, code: String, password: String): AppResult<Unit>
 }
 
 interface UserRepository {

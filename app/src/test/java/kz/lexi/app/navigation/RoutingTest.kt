@@ -32,7 +32,7 @@ class RoutingTest {
     }
 
     @Test fun firstLaunchWithoutSessionStartsAtWelcome() {
-        assertEquals(Root.Startup, rootFor(true, false, AuthState.Unavailable))
+        assertEquals(Root.Startup, rootFor(true, false, AuthState.SignedOut))
     }
 
     @Test fun unfinishedOnboardingStaysInStartup() {
@@ -40,7 +40,7 @@ class RoutingTest {
     }
 
     @Test fun completedOnboardingDoesNotGrantAccess() {
-        assertEquals(Root.Auth, rootFor(true, true, AuthState.Unavailable))
+        assertEquals(Root.Auth, rootFor(true, true, AuthState.LoggedOut))
         assertEquals(Root.Auth, rootFor(true, true, AuthState.SignedOut))
     }
 

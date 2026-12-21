@@ -33,6 +33,8 @@ class LocalStorage(
     suspend fun initialize(owner: UUID, user: User, profile: UserProfile, settings: UserSettings) =
         transactions.initializeAccount(owner, user.entity(), profile.entity(), settings.entity())
 
+    suspend fun account(owner: UUID) = guarded { db.userDao().getUser(owner)?.model().required() }
+
     suspend fun profile(owner: UUID) = guarded { profiles.getProfile(owner)?.model().required() }
     fun observeProfile(owner: UUID) = profiles.observeProfile(owner).map { it?.model() }.results()
     suspend fun settings(owner: UUID) = guarded { preferences.getSettings(owner)?.model().required() }
