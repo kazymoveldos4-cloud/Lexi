@@ -27,7 +27,6 @@ class SessionRemoteSource(private val client: RemoteClient) {
     }
 
     suspend fun finish(owner: UUID, id: UUID, at: Instant) = client.run(owner) {
-        requireRpc("finish_session")
         val end = at.micros()
         request { api.finish(bearer, FinishSession(id.toString(), end.toString())) }.row(owner).checked().also {
             if (it.value.id != id || it.value.endedAt != end) invalid()
@@ -48,7 +47,6 @@ class ReviewRemoteSource(private val client: RemoteClient) {
     // Persist the original history and expected server revision together for retries.
     suspend fun commit(event: ReviewHistory, expected: Long) = client.run(event.userId) {
         if (expected < 0 || event.meta.deletedAt != null) fail(SyncError.REJECTED)
-        requireRpc("commit_review")
         val instant = event.reviewedAt.micros()
         val body = CommitReview(event.id.toString(), event.wordId.toString(), event.sessionId.toString(),
             event.rating.name, instant.toString(), expected)

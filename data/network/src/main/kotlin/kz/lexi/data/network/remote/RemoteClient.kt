@@ -85,12 +85,6 @@ internal class Calls(
         }
     }
 
-    suspend fun requireRpc(name: String) {
-        val paths = request { api.metadata(bearer) }["paths"] as? JsonObject
-        val endpoint = paths?.get("/rpc/$name") as? JsonObject
-        if (endpoint?.get("post") !is JsonObject) fail(NetworkError.NotFound)
-    }
-
     fun filter() = mapOf("user_id" to "eq.$owner")
 
     fun patch(revision: Long): Map<String, String> {

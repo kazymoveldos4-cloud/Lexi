@@ -47,6 +47,10 @@ def run():
                 if migration.name == "20261221000500_commit_review.sql":
                     # Populate the Stage 3.3 schema before testing the upgrade.
                     print(sql((root / "foundation.sql").read_text("utf8")))
+                if migration.name == "20261222000700_rpc_request_claims.sql":
+                    # Reproduce the managed project's missing schema grants on this disposable cluster.
+                    sql("revoke usage on schema auth from lexi_review_writer, lexi_session_writer;")
+                    assert sql("select has_schema_privilege('lexi_review_writer','auth','usage')") == "f"
                 sql(migration.read_text("utf8"))
                 print("Applied", migration.name, flush=True)
 

@@ -49,7 +49,7 @@ internal fun Request.scoped(origin: HttpUrl, key: String, path: String): Request
         throw BlockedRequest()
     if (!auth) {
         val allowed = when (method) {
-            "GET" -> route in setOf("", "user_profiles", "user_settings", "words", "word_progress",
+            "GET" -> route in setOf("user_profiles", "user_settings", "words", "word_progress",
                 "learning_sessions", "review_history")
             "POST" -> route in setOf("user_profiles", "user_settings", "words", "learning_sessions",
                 "rpc/commit_review", "rpc/finish_session")

@@ -38,5 +38,33 @@ begin
         raise exception 'review after finish';
     exception when insufficient_privilege then null; end;
 end $$;
+-- Hosted PostgREST supplies the complete claims object without the legacy GUC.
+set request.jwt.claim.sub='';
+set request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000000002","is_anonymous":false}';
+do $$
+declare
+    target constant uuid := '20000000-0000-0000-0000-000000000009';
+    event constant uuid := '30000000-0000-0000-0000-000000000001';
+    word constant uuid := '10000000-0000-0000-0000-000000000009';
+    payload text;
+begin
+    if public.commit_review(event,word,target,'HARD','2021-01-01Z',0)
+       #>>'{history,earned_xp}' is distinct from '5'
+       or public.finish_session(target,'2021-01-02Z')->>'ended_at' is null then
+        raise exception 'JSON claims replay failed';
+    end if;
+    foreach payload in array array['{}','{"sub":"00000000-0000-0000-0000-000000000002","is_anonymous":true}'] loop
+        perform set_config('request.jwt.claims',payload,true);
+        begin
+            perform public.commit_review(event,word,target,'HARD','2021-01-01Z',0);
+            raise exception 'Unauthorized review replay';
+        exception when insufficient_privilege then null; end;
+        begin
+            perform public.finish_session(target,'2021-01-02Z');
+            raise exception 'Unauthorized finish replay';
+        exception when insufficient_privilege then null; end;
+    end loop;
+end $$;
+reset request.jwt.claims;
 reset role;
 select 'PASS finish_session, ownership, last review, replay, grants';

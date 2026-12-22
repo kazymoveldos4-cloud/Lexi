@@ -4,10 +4,6 @@ import retrofit2.Response
 import retrofit2.http.*
 
 internal interface PostgrestApi {
-    @GET("./")
-    @Headers("Accept: application/openapi+json")
-    suspend fun metadata(@Header("Authorization") bearer: String): Response<kotlinx.serialization.json.JsonObject>
-
     @GET("user_profiles")
     suspend fun readProfile(
         @Header("Authorization") bearer: String,

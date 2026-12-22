@@ -53,7 +53,6 @@ class RemoteSourcesTest : LocalHttpsTest() {
     private val words by lazy { WordRemoteSource(client) }
     private val reviews by lazy { ReviewRemoteSource(client) }
     private fun reply(body: String, status: Int = 200) = server.enqueue(json(body).setResponseCode(status))
-    private fun rpc(name: String) = reply("""{"paths":{"/rpc/$name":{"post":{}}}}""")
     private fun <T> AppResult<T>.value(): T = (this as AppResult.Success).value
 
     @Test fun profileInitializationAndConcurrentInsert() = runBlocking {
@@ -132,13 +131,11 @@ class RemoteSourcesTest : LocalHttpsTest() {
 
     @Test fun reviewReplayUsesOriginalEventAndServerReceipt() = runBlocking {
         val requests = List(2) {
-            rpc("commit_review")
             reply("""{"history":$history,"progress":$progress}""")
             val receipt = reviews.commit(review,7).value()
             assertEquals(10,receipt.history.value.earnedXp)
             assertEquals(Duration.ofDays(3),receipt.progress.value.interval)
             assertEquals(8L,receipt.progress.revision)
-            assertEquals("/rest/v1/",server.takeRequest().path)
             val request = server.takeRequest()
             assertEquals("/rest/v1/rpc/commit_review",request.path)
             Json.parseToJsonElement(request.body.readUtf8()).jsonObject
@@ -148,13 +145,12 @@ class RemoteSourcesTest : LocalHttpsTest() {
             "p_expected_revision"), requests.first().keys)
         assertEquals(event.toString(),requests.first().getValue("p_event_id").jsonPrimitive.content)
         assertEquals(instant.toString(),requests.first().getValue("p_reviewed_at").jsonPrimitive.content)
-        rpc("commit_review")
         reply("""{"code":"PT409"}""",409)
         assertEquals(AppResult.Failure(SyncError.CONFLICT),reviews.commit(review,7))
     }
 
-    @Test fun missingRpcDoesNotWrite() = runBlocking {
-        reply("""{"paths":{}}""")
+    @Test fun missingRpcUsesDirectPostAndDoesNotRetry() = runBlocking {
+        reply("""{"code":"PGRST202"}""",404)
         assertEquals(AppResult.Failure(NetworkError.NotFound),reviews.commit(review,0))
         assertEquals(1,server.requestCount)
     }
@@ -164,13 +160,45 @@ class RemoteSourcesTest : LocalHttpsTest() {
         reply("[$learning]",201)
         source.create(LearningSession(session,owner,Language.ENGLISH,instant,null,meta)).value()
         assertFalse(server.takeRequest().body.readUtf8().contains("ended_at"))
-        rpc("finish_session")
         reply(learning.replace("\"ended_at\":null","\"ended_at\":\"$instant\""))
         assertEquals(instant,source.finish(owner,session,instant).value().value.endedAt)
-        server.takeRequest()
         val call = server.takeRequest()
         assertEquals("POST",call.method)
         assertEquals("/rest/v1/rpc/finish_session",call.path)
+    }
+
+    @Test fun keysetPullDoesNotSkipAcrossPagesOrConcurrentChanges() = runBlocking {
+        val source = RemoteChanges(client)
+        val start = RemoteCursor(owner)
+        assertTrue(source.pull(start,101) is AppResult.Failure)
+        assertEquals(0,server.requestCount)
+        fun fixture(key: Int, rev: Int) = row.replace(id.toString(), UUID(1,key.toLong()).toString())
+            .replace("\"server_revision\":9","\"server_revision\":$rev")
+        fun page(body: String) {
+            reply("[]")
+            reply("[]")
+            reply(body)
+            repeat(3) { reply("[]") }
+        }
+        page((1..100).joinToString(",", "[", "]") { fixture(it,it*2) })
+        val first = source.pull(start,100).value()
+        assertEquals(100,first.word.size)
+        assertEquals(start.copy(word=200),first.next)
+        // Row 1 changes again. Row 101 is pending, and 102 is new.
+        val pending = listOf(fixture(101,202),fixture(1,203),fixture(102,205))
+        repeat(2) { reply("[]") }
+        reply(pending.toString())
+        reply("{}",503)
+        assertEquals(AppResult.Failure(NetworkError.Server(503)),source.pull(first.next,100))
+        page(pending.toString())
+        val second = source.pull(first.next,100).value()
+        assertEquals(start.copy(word=205),second.next)
+        assertEquals(102,(first.word+second.word).map { it.value.id }.distinct().size)
+        assertEquals(listOf(202L,203L,205L),second.word.map { it.revision })
+        val requests = List(16) { checkNotNull(server.takeRequest().requestUrl) }
+        assertEquals(listOf("gt.0","gt.200","gt.200"),
+            requests.filter { it.encodedPath.endsWith("/words") }.map { it.queryParameter("server_revision") })
+        assertTrue(requests.all { it.queryParameter("limit") == "100" })
     }
 
     @Test fun incompleteBatchDoesNotAdvanceAnyCursor() = runBlocking {
@@ -249,16 +277,12 @@ class RemoteSourcesTest : LocalHttpsTest() {
     }
 
     @Test fun lostResponseDoesNotReplayPostAutomatically() = runBlocking {
-        rpc("commit_review")
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         assertTrue(reviews.commit(review,7) is AppResult.Failure)
-        assertEquals(2,server.requestCount)
-        server.takeRequest()
+        assertEquals(1,server.requestCount)
         val original = server.takeRequest().body.readUtf8()
-        rpc("commit_review")
         reply("""{"history":$history,"progress":$progress}""")
         assertEquals(event,reviews.commit(review,7).value().history.value.id)
-        server.takeRequest()
         assertEquals(original,server.takeRequest().body.readUtf8())
     }
 
@@ -269,7 +293,6 @@ class RemoteSourcesTest : LocalHttpsTest() {
         assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),words.changes(owner))
         reply("""{"code":"42501"}""",403)
         assertEquals(AppResult.Failure(AuthenticationError.FORBIDDEN),words.create(word))
-        rpc("commit_review")
         reply("""{"code":"PGRST202"}""",404)
         assertEquals(AppResult.Failure(NetworkError.NotFound),reviews.commit(review,0))
     }
