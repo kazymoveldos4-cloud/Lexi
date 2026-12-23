@@ -29,7 +29,10 @@ interface UserRepository {
 
 enum class SaveOutcome { INSERTED, UPDATED, DUPLICATE }
 
+class WordObservationException(val error: AppError) : RuntimeException()
+
 interface WordRepository {
+    suspend fun fetchRemoteWord(userId: UUID, wordId: UUID): AppResult<Word>
     fun observeWords(userId: UUID, language: Language?, query: String): Flow<List<Word>>
     suspend fun word(userId: UUID, wordId: UUID): AppResult<Word>
     suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome>

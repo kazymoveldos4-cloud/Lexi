@@ -59,7 +59,8 @@ class SaveWordUseCase(private val words: WordRepository, private val clock: Cloc
         if (word.meta.syncStatus == SyncStatus.CONFLICT || now < word.meta.updatedAt) return AppResult.Failure(SyncError.CONFLICT)
         return words.save(userId, word.copy(
             text = word.text.trim(), translation = word.translation.trim(),
-            meta = word.meta.copy(updatedAt = now, syncStatus = SyncStatus.PENDING),
+            // Keep the observed revision until Room compares it inside the transaction.
+            meta = word.meta.copy(syncStatus = SyncStatus.PENDING),
         ))
     }
 }

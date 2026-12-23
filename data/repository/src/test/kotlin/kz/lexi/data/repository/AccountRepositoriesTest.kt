@@ -12,22 +12,30 @@ import kz.lexi.data.repository.auth.*
 import org.junit.Assert.*
 import org.junit.Test
 
-class AccountRepositoriesTest {
-    private val at = Instant.ofEpochSecond(1000)
-    private val meta = RecordMeta(at, at)
-    private val id = UUID.randomUUID()
-    private val other = UUID.randomUUID()
-    private var current = id
-    private var elapsed = 0L
-    private var offline = false
-    private val fixture = SessionTest()
-    private val auth = object : AuthRemote by fixture {
+abstract class RepositorySessionFixture {
+    protected val at = Instant.ofEpochSecond(1000)
+    protected val meta = RecordMeta(at, at)
+    protected val id = UUID.randomUUID()
+    protected val other = UUID.randomUUID()
+    protected var current = id
+    protected var elapsed = 0L
+    protected var offline = false
+    protected val fixture = SessionTest()
+    protected val auth = object : AuthRemote by fixture {
         override suspend fun current(access: String) = AppResult.Success(current)
         override suspend fun refresh(token: String): AppResult<Tokens> = AppResult.Failure(NetworkError.Offline)
     }
-    private val manager = SessionManager(auth, fixture, fixture,
+    protected val manager = SessionManager(auth, fixture, fixture,
         ClockProvider { if (offline) at.plusSeconds(500) else at }, BootClock { BootTime(1, elapsed) })
-    private val scope = RepositoryScope(manager)
+    protected val scope = RepositoryScope(manager)
+
+    protected suspend fun login(owner: UUID = id) {
+        current = owner
+        check(manager.accept(manager.begin(), Tokens("access", "refresh", 1300, owner)) is AppResult.Success)
+    }
+}
+
+class AccountRepositoriesTest : RepositorySessionFixture() {
     private val profile = MutableStateFlow<UserProfile?>(UserProfile(id, "Асан", meta))
     private val prefs = MutableStateFlow(UserSettings(id, ZoneId.of("UTC"), 10, null, meta))
     private var fetchProfile: suspend (UUID) -> AppResult<RemoteRow<UserProfile>?> = { AppResult.Success(null) }
@@ -57,11 +65,6 @@ class AccountRepositoriesTest {
         { owner, lang -> change(owner) { copy(translationLanguage = lang) } },
         { owner, zone -> change(owner) { copy(zoneId = zone) } },
         { fetchSettings(it) })
-
-    private suspend fun login(owner: UUID = id) {
-        current = owner
-        check(manager.accept(manager.begin(), Tokens("access", "refresh", 1300, owner)) is AppResult.Success)
-    }
 
     @Test fun profileReadEditAndRepeatLogin() = runBlocking {
         login()

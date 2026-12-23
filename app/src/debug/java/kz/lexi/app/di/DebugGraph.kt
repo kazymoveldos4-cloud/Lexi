@@ -11,6 +11,8 @@ import kz.lexi.core.common.IdGenerator
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface DebugGraph {
+    fun wordRepository(): kz.lexi.domain.repository.WordRepository
+    fun dictionaryRepository(): kz.lexi.domain.repository.DictionaryRepository
     fun userRepository(): kz.lexi.domain.repository.UserRepository
     fun settingsRepository(): kz.lexi.domain.repository.SettingsRepository
     fun userRemoteSource(): kz.lexi.data.network.remote.UserRemoteSource

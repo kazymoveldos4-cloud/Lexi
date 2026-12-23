@@ -20,6 +20,12 @@ import kz.lexi.data.repository.OfflineSettingsRepository
 import kz.lexi.domain.repository.UserRepository
 import kz.lexi.domain.repository.SettingsRepository
 import kz.lexi.data.repository.RepositoryScope
+import kz.lexi.data.repository.DefaultDictionaryRepository
+import kz.lexi.data.repository.DictionaryRemoteSource
+import kz.lexi.data.repository.LocalWrites
+import kz.lexi.data.repository.OfflineWordRepository
+import kz.lexi.domain.repository.DictionaryRepository
+import kz.lexi.domain.repository.WordRepository
 import kz.lexi.data.repository.auth.*
 import kz.lexi.domain.repository.AuthRepository
 
@@ -35,6 +41,15 @@ object SessionModule {
     @Provides @Singleton
     fun settings(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource): SettingsRepository =
         OfflineSettingsRepository(scope, local, remote)
+
+    @Provides @Singleton
+    fun dictionary(scope: RepositoryScope, source: DictionaryRemoteSource): DictionaryRepository =
+        DefaultDictionaryRepository(scope, source)
+
+    @Provides @Singleton
+    fun words(scope: RepositoryScope, local: LocalStorage, writes: LocalWrites,
+              remote: WordRemoteSource, clock: ClockProvider): WordRepository =
+        OfflineWordRepository(scope, local, writes, remote, clock)
 
     @Provides @Singleton fun remote(transport: SupabaseTransport, executor: NetworkExecutor, json: Json, clock: ClockProvider): AuthRemote =
         SupabaseAuth(transport.auth, executor, json, clock)

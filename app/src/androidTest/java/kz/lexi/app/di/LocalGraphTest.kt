@@ -35,6 +35,8 @@ class LocalGraphTest {
 
     @Test fun applicationGraphSharesBindingsWithoutReadingProductionRows() {
         val graph = EntryPointAccessors.fromApplication(context, DebugGraph::class.java)
+        assertSame(graph.wordRepository(), graph.wordRepository())
+        assertSame(graph.dictionaryRepository(), graph.dictionaryRepository())
         assertSame(graph.userRepository(), graph.userRepository())
         assertSame(graph.settingsRepository(), graph.settingsRepository())
         assertSame(graph.database(), graph.database())
@@ -117,6 +119,7 @@ class LocalGraphTest {
         local.start(a, session).value()
         assertEquals(1L, local.observeDueCount(a, word.language, at).first().value())
         val initial = WordProgress(a, word.id, 0, 0, 0, null, meta)
+        assertEquals(initial, local.progress(a, word.id).value())
         for (i in 1L..3L) {
             val previous = local.progress(a, word.id).value()
             val rating = ReviewRating.GOOD
@@ -127,7 +130,7 @@ class LocalGraphTest {
             assertEquals(event, writes.commitReview(a, request).value())
             val stored = local.observeProgress(a, word.id).first().value()!!
             assertEquals(result.progress.nextReviewAt, stored.nextReviewAt)
-            assertEquals(at.plusNanos(i - 1), stored.meta.updatedAt)
+            assertEquals(at.plusNanos(i), stored.meta.updatedAt)
         }
         assertTrue(local.due(a, word.language, at).value().isEmpty())
         assertEquals(3, local.history(a, session.id).value().size)

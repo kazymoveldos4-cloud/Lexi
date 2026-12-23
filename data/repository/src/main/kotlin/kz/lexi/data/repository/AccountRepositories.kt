@@ -12,12 +12,12 @@ import kz.lexi.domain.repository.*
 
 private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
 
-private suspend fun <T> RepositoryScope.read(owner: UUID, block: suspend (UUID) -> AppResult<T>): AppResult<T> {
+internal suspend fun <T> RepositoryScope.read(owner: UUID, block: suspend (UUID) -> AppResult<T>): AppResult<T> {
     val key = capture(owner) ?: return denied
     return run(key, block)
 }
 
-private suspend fun <T> RepositoryScope.edit(owner: UUID, block: suspend (UUID) -> AppResult<T>): AppResult<T> {
+internal suspend fun <T> RepositoryScope.edit(owner: UUID, block: suspend (UUID) -> AppResult<T>): AppResult<T> {
     val key = capture(owner) ?: return denied
     return write(key, block)
 }
@@ -40,7 +40,7 @@ private fun <T : Any> RepositoryScope.rows(
 }
 
 // A snapshot is not an ACK. Room v1 has no durable server revision for safe replacement.
-private suspend fun <T> RepositoryScope.snapshot(
+internal suspend fun <T> RepositoryScope.snapshot(
     owner: UUID,
     fetch: suspend (UUID) -> AppResult<RemoteRow<T>?>,
 ): AppResult<T> = read(owner) { id ->

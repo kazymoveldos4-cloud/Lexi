@@ -42,11 +42,12 @@ class LocalStorage(
 
     private suspend fun mutate(
         previous: suspend () -> Instant?,
+        requested: Instant? = null,
         write: suspend (Instant) -> Int,
     ): AppResult<Unit> = guarded(reading = false) {
         db.withTransaction {
             val old = previous() ?: return@withTransaction AppResult.Failure(NoResult)
-            val stamp = revision(old, clock.now()) ?: return@withTransaction AppResult.Failure(SyncError.CONFLICT)
+            val stamp = revision(old, requested ?: clock.now()) ?: return@withTransaction AppResult.Failure(SyncError.CONFLICT)
             affected(write(stamp))
         }
     }
@@ -57,7 +58,7 @@ class LocalStorage(
     }
 
     private suspend fun setting(owner: UUID, write: suspend (Instant) -> Int) =
-        mutate({ preferences.getSettings(owner)?.meta?.updatedAt }, write)
+        mutate({ preferences.getSettings(owner)?.meta?.updatedAt }, write = write)
 
     suspend fun updateGoal(owner: UUID, goal: Int): AppResult<Unit> {
         if (goal <= 0) return AppResult.Failure(ValidationError("dailyReviewGoal", ValidationError.Reason.OUT_OF_RANGE))
@@ -78,8 +79,8 @@ class LocalStorage(
 
     suspend fun word(owner: UUID, id: UUID) = guarded { db.wordDao().getWord(owner, id)?.model().required() }
 
-    suspend fun softDelete(owner: UUID, id: UUID) =
-        mutate({ db.wordDao().getWord(owner, id)?.meta?.updatedAt }) { db.wordDao().softDelete(owner, id, it) }
+    suspend fun softDelete(owner: UUID, id: UUID, at: Instant = clock.now()) =
+        mutate({ db.wordDao().getWord(owner, id)?.meta?.updatedAt }, at) { db.wordDao().softDelete(owner, id, it) }
 
     suspend fun due(owner: UUID, language: Language, at: Instant) = guarded {
         AppResult.Success(db.wordProgressDao().due(owner, language, at).map { it.model() })

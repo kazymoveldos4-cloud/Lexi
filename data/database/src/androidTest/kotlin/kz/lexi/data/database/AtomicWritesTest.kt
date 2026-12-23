@@ -245,6 +245,39 @@ class AtomicWritesTest : MemoryFixture() {
         assertNull(db.userSettingsDao().getSettings(a))
     }
 
+    @Test fun progressInsertFailureRollsBackWord() = checkRoom {
+        db.seed()
+        blockWrite("INSERT ON word_progress")
+        assertTrue(tx.saveWord(a, w) is AppResult.Failure)
+        assertNull(db.wordDao().getWord(a, w.id))
+        assertNull(db.wordProgressDao().stored(a, w.id))
+    }
+
+    @Test fun editKeepsProgressAndRejectsStaleRevision() = checkRoom {
+        db.seed()
+        assertEquals(AppResult.Success(WordSave.INSERTED), tx.saveWord(a, w))
+        val initial = requireNotNull(db.wordProgressDao().getProgress(a, w.id))
+        assertEquals(0, initial.correctCount + initial.incorrectCount)
+        assertNull(initial.nextReviewAt)
+        assertEquals(SyncStatus.PENDING, initial.meta.syncStatus)
+        assertEquals(AppResult.Success(WordSave.DUPLICATE), tx.saveWord(a, w))
+        val corrected = word(1, translation = "Түзету")
+        assertEquals(AppResult.Success(WordSave.UPDATED), tx.saveWord(a, corrected, now))
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), tx.saveWord(a, w, now.plusSeconds(1)))
+        assertEquals(initial, db.wordProgressDao().getProgress(a, w.id))
+        assertEquals("Түзету", db.wordDao().getWord(a, w.id)?.translation)
+    }
+
+    @Test fun sameUnicodePairInDifferentLanguagesAndAccounts() = checkRoom {
+        db.seed()
+        val first = word(1, text = " ÉCOLE ", translation = " МЕКТЕП ")
+        val next = word(2, text = "école", translation = "мектеп")
+        assertEquals(AppResult.Success(WordSave.INSERTED), tx.saveWord(a, first))
+        assertEquals(AppResult.Success(WordSave.DUPLICATE), tx.saveWord(a, next))
+        assertEquals(AppResult.Success(WordSave.INSERTED), tx.saveWord(b, next.copy(userId = b)))
+        assertEquals(AppResult.Success(WordSave.INSERTED), tx.saveWord(a, next.copy(id = UUID.randomUUID(), language = Language.FRENCH)))
+    }
+
     @Test fun concurrentEquivalentWordsAndTombstone() = checkRoom {
         db.seed()
         val first = word(1, text = " Water ", translation = "СУ")
@@ -259,5 +292,9 @@ class AtomicWritesTest : MemoryFixture() {
         assertEquals(AppResult.Failure(SyncError.CONFLICT), tx.saveWord(a, saved))
         assertEquals(saved.id, db.wordDao().tombstones(a, 1).single().id)
         assertEquals(listOf(different), db.wordDao().observeWords(a).first())
+        val replacement = saved.copy(id = UUID.randomUUID())
+        assertEquals(AppResult.Success(WordSave.INSERTED), tx.saveWord(a, replacement))
+        assertNotNull(db.wordProgressDao().getProgress(a, replacement.id))
+        assertEquals(saved.id, db.wordDao().tombstones(a, 1).single().id)
     }
 }

@@ -41,6 +41,7 @@ private class Fake : LearningRepository, WordRepository {
     override suspend fun event(userId: UUID, eventId: UUID) = AppResult.Success(events[eventId])
     override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress)
     override suspend fun session(userId: UUID, sessionId: UUID) = AppResult.Success(session)
+    override suspend fun fetchRemoteWord(userId: UUID, wordId: UUID) = error("Unexpected network access")
     override suspend fun word(userId: UUID, wordId: UUID) = AppResult.Success(word)
     override suspend fun due(userId: UUID, language: Language, at: Instant) = AppResult.Success(listOf(word))
     override suspend fun history(userId: UUID, sessionId: UUID) = AppResult.Success(events.values.toList())
