@@ -1,0 +1,7 @@
+<resources>
+    <string name="lexi_password">Құпиясөз</string>
+    <string name="lexi_show">Көрсету</string>
+    <string name="lexi_hide">Жасыру</string>
+    <string name="lexi_loading">Жүктелуде</string>
+    <string name="lexi_retry">Қайталау</string>
+</resources>

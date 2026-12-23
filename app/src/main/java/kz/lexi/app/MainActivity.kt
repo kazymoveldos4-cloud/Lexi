@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
+            kz.lexi.core.designsystem.LexiTheme {
                 LexiApp(screens)
             }
         }

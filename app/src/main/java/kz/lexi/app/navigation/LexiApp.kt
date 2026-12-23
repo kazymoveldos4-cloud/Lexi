@@ -57,24 +57,24 @@ private fun Tabs(nav: NavHostController, root: Root) {
     val source = entry ?: return
     val selected = tabs.find { source.destination.hasRoute(it.route::class) } ?: return
     if (!showTabs(root, selected.route)) return
-    NavigationBar {
-        tabs.forEach { tab ->
-            NavigationBarItem(
-                selected = tab == selected,
-                onClick = {
-                    if (tab != selected && nav.active(source)) {
-                        nav.navigate(tab.route) {
-                            popUpTo<Home> { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
-                },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(stringResource(tab.label)) },
-            )
-        }
-    }
+    kz.lexi.core.designsystem.LexiBottomNavigation(
+        tabs = tabs.map { tab ->
+            kz.lexi.core.designsystem.LexiTab(stringResource(tab.label)) {
+                Icon(painterResource(tab.icon), contentDescription = null)
+            }
+        },
+        selectedIndex = tabs.indexOf(selected),
+        onSelect = { index ->
+            val tab = tabs[index]
+            if (tab != selected && nav.active(source)) {
+                nav.navigate(tab.route) {
+                    popUpTo<Home> { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        },
+    )
 }
 
 @Composable
