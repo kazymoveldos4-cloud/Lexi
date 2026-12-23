@@ -3,6 +3,9 @@ package kz.lexi.data.repository.auth
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kz.lexi.data.repository.*
+import kz.lexi.data.database.local.RecordKind
 import kz.lexi.core.common.*
 import kz.lexi.core.model.*
 import kz.lexi.data.network.auth.*
@@ -247,5 +250,129 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
         job.cancelAndJoin()
         blocked.complete(Unit)
         assertTrue(manager.maintain() is AppResult.Success)
+    }
+
+    private val scope = RepositoryScope(manager)
+    private suspend fun loginKey(): AccountKey {
+        assertTrue(manager.accept(manager.begin(), grant()) is AppResult.Success)
+        return checkNotNull(scope.capture(owner))
+    }
+
+    @Test fun repositoryChecksOwnerAndNewLoginEpoch() = runBlocking {
+        val old = loginKey()
+        assertNull(scope.capture(UUID.randomUUID()))
+        assertEquals(AppResult.Success(owner), scope.run(old) { AppResult.Success(it) })
+        val fresh = loginKey()
+        assertNotEquals(old, fresh)
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), scope.write<Unit>(old) { error("stale") })
+    }
+
+    @Test fun switchClearsRoomFlowEvenWithoutAnotherRow() = runBlocking {
+        val key = loginKey()
+        val started = CompletableDeferred<Unit>()
+        val rows = async {
+            scope.observe(key) { id -> flow {
+                emit(AppResult.Success(id))
+                started.complete(Unit)
+                awaitCancellation()
+            } }.toList()
+        }
+        withTimeout(3000) { started.await() }
+        owner = UUID.randomUUID()
+        loginKey()
+        assertEquals(listOf(AppResult.Success(key.owner), AppResult.Failure(AuthenticationError.UNAUTHORIZED)),
+            withTimeout(3000) { rows.await() })
+    }
+
+    @Test fun logoutCancelsInFlightReadAndKeepsLocalAccount() = runBlocking {
+        val key = loginKey()
+        val started = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val request = async { scope.run<Unit>(key) {
+            started.complete(Unit)
+            try { awaitCancellation() } finally { stopped.complete(Unit) }
+        } }
+        withTimeout(3000) { started.await() }
+        manager.signOut(owner)
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), withTimeout(3000) { request.await() })
+        assertTrue(stopped.isCompleted && owner in known)
+    }
+
+    @Test fun lateResponseCannotFollowOwnerSwitch() = runBlocking {
+        val key = loginKey()
+        val response = scope.run(key) {
+            owner = UUID.randomUUID()
+            loginKey()
+            AppResult.Success(it)
+        }
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), response)
+    }
+
+    @Test fun offlineReadsExpireByElapsedTimeAndIgnoreWallClock() = runBlocking {
+        val key = loginKey()
+        time += 400
+        failure = AppResult.Failure(NetworkError.Offline)
+        manager.maintain()
+        assertTrue(manager.active.value!!.offline)
+        time = 0
+        elapsed += 86_399_999
+        assertTrue(scope.capture(owner) == key)
+        elapsed++
+        assertNull(scope.capture(owner))
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), scope.run<Unit>(key) { error("expired") })
+    }
+
+    @Test fun networkFailurePreservesLocalReadAndTypedFailures() = runBlocking {
+        val key = loginKey()
+        for (error in listOf(NetworkError.Offline, NetworkError.Timeout, NetworkError.RateLimited,
+            NetworkError.NotFound, AuthenticationError.FORBIDDEN, StorageError.WRITE,
+            ValidationError("word", ValidationError.Reason.REQUIRED), SyncError.CONFLICT)) {
+            assertEquals(AppResult.Failure(error), scope.run<Unit>(key) { AppResult.Failure(error) })
+        }
+        assertEquals(AppResult.Failure(UnknownError), scope.run<Unit>(key) { error("unexpected") })
+        assertEquals(existing(owner), scope.run(key) { existing(it) })
+    }
+
+    @Test fun repositoryPropagatesCancellation() = runBlocking {
+        val key = loginKey()
+        try {
+            scope.run<Unit>(key) { throw CancellationException() }
+            fail("cancellation swallowed")
+        } catch (_: CancellationException) { }
+    }
+
+    @Test fun reviewRetryKeepsEventAndDistinctRevisions() = runBlocking {
+        val key = loginKey()
+        val at = clock.now()
+        val event = ReviewHistory(UUID.randomUUID(), owner, UUID.randomUUID(), UUID.randomUUID(),
+            ReviewRating.HARD, 5, at, RecordMeta(at, at))
+        val request = ReviewSubmission(key, event, ServerRevision(42))
+        val retry = request.copy()
+        assertEquals(event.id, retry.pending.id)
+        assertEquals(LocalRevision(at), retry.pending.local)
+        assertEquals(ServerRevision(42), retry.expectedProgress)
+        assertThrows(IllegalArgumentException::class.java) {
+            request.copy(event = event.copy(userId = UUID.randomUUID()))
+        }
+        Unit
+    }
+
+    @Test fun ackUsesCapturedLocalTimestampAndRejectsSupersededWrite() = runBlocking {
+        val key = loginKey()
+        val stamp = clock.now()
+        val pending = PendingRecord(key, RecordKind.WORD, UUID.randomUUID(), LocalRevision(stamp))
+        val current = stamp.plusMillis(1)
+        val result = scope.acknowledge(pending) { id, kind, row, expected, conflict ->
+            assertEquals(owner, id)
+            assertEquals(RecordKind.WORD, kind)
+            assertEquals(pending.id, row)
+            assertEquals(stamp, expected)
+            assertFalse(conflict)
+            if (expected == current) AppResult.Success(Unit) else AppResult.Failure(SyncError.CONFLICT)
+        }
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), result)
+        loginKey()
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),
+            scope.acknowledge(pending) { _, _, _, _, _ -> error("old ACK") })
     }
 }

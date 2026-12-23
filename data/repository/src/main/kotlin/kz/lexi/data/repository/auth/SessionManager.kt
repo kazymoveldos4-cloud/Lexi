@@ -1,6 +1,7 @@
 package kz.lexi.data.repository.auth
 
 import java.time.Duration
+import kz.lexi.data.repository.AccountKey
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -50,11 +51,30 @@ class SessionManager(
     private val storageFailure = AppResult.Failure(StorageError.WRITE)
     private fun now() = clock.now().epochSecond
 
-    private fun withinGrace(session: SavedSession): Boolean {
-        val then = session.anchor ?: return false
-        val current = bootClock.sample() ?: return false
-        return current.boot == then.boot && current.millis - then.millis in 0 until Duration.ofHours(24).toMillis()
+    private fun graceMillis(session: SavedSession): Long {
+        val then = session.anchor ?: return 0
+        val current = bootClock.sample() ?: return 0
+        if (current.boot != then.boot || current.millis < then.millis) return 0
+        return (Duration.ofHours(24).toMillis() - (current.millis - then.millis)).coerceAtLeast(0)
     }
+
+    private fun withinGrace(session: SavedSession) = graceMillis(session) > 0
+
+    private fun remainingLocked(key: AccountKey): Long {
+        val account = mutable.value ?: return 0
+        val session = saved ?: return 0
+        if (account.epoch != key.epoch || account.user.id != key.owner || session.tokens.owner != key.owner) return 0
+        return graceMillis(session)
+    }
+
+    internal suspend fun remaining(key: AccountKey) = lock.withLock { remainingLocked(key) }
+
+    internal suspend fun <T> localWrite(key: AccountKey, transaction: suspend (UUID) -> AppResult<T>): AppResult<T> =
+        lock.withLock {
+            if (remainingLocked(key) <= 0) return@withLock denied
+            val result = transaction(key.owner)
+            if (result is AppResult.Failure || remainingLocked(key) > 0) result else denied
+        }
 
     private suspend fun erase(): Boolean {
         generation++
