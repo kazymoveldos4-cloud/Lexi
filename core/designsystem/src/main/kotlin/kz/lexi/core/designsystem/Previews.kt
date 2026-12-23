@@ -34,10 +34,34 @@ private fun ComponentsPreview() {
                         LexiChip("Апта", false, {})
                     }
                 }
-                LexiBottomNavigation(listOf("Басты", "Сөздік", "Статистика", "Профиль").map { LexiTab(it) {} }, 1, {})
+                LexiBottomNavigation(listOf(
+                    LexiTab("Басты", Sticker.Speech), LexiTab("Сөздік", Sticker.Book),
+                    LexiTab("Статистика", Sticker.Star), LexiTab("Профиль", Sticker.Owl),
+                ), 1, {})
                 LexiLoadingState()
                 LexiEmptyState("Сөздік бос")
                 LexiErrorState("Желіге қосылу мүмкін болмады", {})
+            }
+        }
+    }
+}
+
+@Preview(locale = "kk", widthDp = 393, heightDp = 800)
+@Composable
+private fun StickersPreview() {
+    LexiTheme {
+        Surface(color = LexiColors.Canvas) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(LexiSpace.s16),
+                verticalArrangement = Arrangement.spacedBy(LexiSpace.s12)) {
+                Sticker.entries.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(LexiSpace.s8)) {
+                        row.forEach { item ->
+                            LexiStickerCard(item, item.ordinal >= 4, item == Sticker.Book, {}, Modifier.weight(1f))
+                        }
+                    }
+                }
+                LexiStickerPreview(Sticker.Globe, locked = true)
+                LexiRewardCard(Sticker.Trophy, "Жетістіктер", Modifier.fillMaxWidth())
             }
         }
     }

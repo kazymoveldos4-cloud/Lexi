@@ -83,7 +83,10 @@ class DesignSystemTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
                 LexiTheme {
                     LexiBottomNavigation(
-                        listOf("Басты", "Сөздік", "Статистика", "Профиль").map { LexiTab(it) {} },
+                        listOf(
+                            LexiTab("Басты", Sticker.Speech), LexiTab("Сөздік", Sticker.Book),
+                            LexiTab("Статистика", Sticker.Star), LexiTab("Профиль", Sticker.Owl),
+                        ),
                         index, { index = it }, Modifier.width(320.dp),
                     )
                 }

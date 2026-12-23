@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import kz.lexi.core.designsystem.Sticker
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.Lifecycle
@@ -36,12 +36,12 @@ internal fun LexiApp(models: ScreenModels) {
     }
 }
 
-private data class Tab(val route: MainTab, val label: Int, val icon: Int)
+private data class Tab(val route: MainTab, val label: Int, val sticker: Sticker)
 private val tabs = listOf(
-    Tab(Home, R.string.home, R.drawable.ic_nav_home),
-    Tab(Dictionary, R.string.dictionary, R.drawable.ic_nav_dictionary),
-    Tab(Statistics, R.string.statistics, R.drawable.ic_nav_statistics),
-    Tab(Profile, R.string.profile, R.drawable.ic_nav_profile),
+    Tab(Home, R.string.home_tab, Sticker.Speech),
+    Tab(Dictionary, R.string.dictionary, Sticker.Book),
+    Tab(Statistics, R.string.statistics, Sticker.Star),
+    Tab(Profile, R.string.profile, Sticker.Owl),
 )
 
 private fun NavHostController.active(source: NavBackStackEntry): Boolean =
@@ -59,9 +59,7 @@ private fun Tabs(nav: NavHostController, root: Root) {
     if (!showTabs(root, selected.route)) return
     kz.lexi.core.designsystem.LexiBottomNavigation(
         tabs = tabs.map { tab ->
-            kz.lexi.core.designsystem.LexiTab(stringResource(tab.label)) {
-                Icon(painterResource(tab.icon), contentDescription = null)
-            }
+            kz.lexi.core.designsystem.LexiTab(stringResource(tab.label), tab.sticker)
         },
         selectedIndex = tabs.indexOf(selected),
         onSelect = { index ->

@@ -31,7 +31,7 @@ fun LexiTopBar(
     }
 }
 
-data class LexiTab(val label: String, val icon: @Composable () -> Unit)
+data class LexiTab(val label: String, val sticker: Sticker)
 
 @Composable
 fun LexiBottomNavigation(
@@ -61,7 +61,7 @@ fun LexiBottomNavigation(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        item.icon()
+                        LexiCharacterBadge(item.sticker)
                         Text(item.label, style = LexiType.caption, textAlign = TextAlign.Center)
                     }
                 }
