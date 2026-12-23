@@ -1,0 +1,168 @@
+package kz.lexi.app.navigation
+
+import java.time.*
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kz.lexi.core.common.*
+import kz.lexi.core.model.*
+import kz.lexi.core.presentation.*
+import kz.lexi.domain.*
+import kz.lexi.domain.repository.*
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.toRoute
+import kz.lexi.feature.learning.*
+
+internal class LearningViewModel(
+    session: ScreenSession, private val handle: SavedStateHandle, private val language: Language,
+    private val learning: LearningRepository, private val words: WordRepository,
+    private val stats: StatisticsRepository, clock: ClockProvider, ids: IdGenerator,
+) : AccountViewModel<LearningUiState>(session, LearningUiState()) {
+    private val due = GetDueWordsUseCase(learning, clock)
+    private val start = StartLearningSessionUseCase(learning, clock, ids)
+    private val submit = SubmitReviewUseCase(words, learning, clock, ids)
+    private val finish = FinishLearningSessionUseCase(learning, clock)
+    private val queue = ArrayDeque<UUID>()
+    private var retryFinish = false
+
+    init { onAction(LearningUiAction.Start(language)) }
+
+    private fun perform(action: suspend () -> Unit) {
+        if (state.value.busy || state.value.completed != null || !session.valid()) return
+        change { it.copy(busy = true, error = null) }
+        task({ e -> change { it.copy(busy = false, error = e) } }) {
+            action()
+            change { it.copy(busy = false) }
+        }
+    }
+
+    fun onAction(action: LearningUiAction) {
+        val old = state.value
+        if (old.busy || old.completed != null) return
+        when (action) {
+            is LearningUiAction.Start -> if (old.session == null) perform { restore(action.language) }
+            LearningUiAction.Reveal -> if (old.pending == null) change { it.copy(revealed = !it.revealed) }
+            is LearningUiAction.Rate -> {
+                val word = old.currentWord ?: return
+                val active = old.session ?: return
+                if (!old.revealed || old.pending != null || old.error != null) return
+                perform {
+                    val pending = PendingAnswer(submit.newEventId(), active.id, word.id, owner, action.rating)
+                    handle["attempt"] = listOf(owner, active.id, word.id, pending.eventId, action.rating.name).joinToString("|")
+                    change { it.copy(pending = pending) }
+                    answer(pending)
+                }
+            }
+            LearningUiAction.RetryPending, LearningUiAction.Retry -> perform {
+                val pending = old.pending
+                when {
+                    pending != null -> answer(pending)
+                    retryFinish -> complete()
+                    else -> restore(old.session?.language ?: language)
+                }
+            }
+            LearningUiAction.Finish -> if (old.pending == null && old.session != null) perform { complete() }
+        }
+    }
+
+    private suspend fun restore(selected: Language) {
+        val active = learning.active(owner).get()
+        val lang = active?.language ?: selected
+        val history = active?.let { learning.history(owner, it.id).get() }.orEmpty()
+        val seen = history.mapTo(hashSetOf()) { it.wordId }
+        val cards = due(owner, lang).get().filterNot { it.id in seen }
+        if (cards.isEmpty() && active == null) {
+            change { LearningUiState(empty = true) }
+            return
+        }
+        val lesson = active ?: start(owner, lang).get()
+        val fresh = learning.newWords(owner, lang).get().mapTo(hashSetOf()) { it.id }
+        queue.clear()
+        queue.addAll(cards.map { it.id })
+        val attempt = handle.get<String>("attempt")?.split('|')
+        val pending = attempt?.takeIf { it.size == 5 && it[0] == owner.toString() && it[1] == lesson.id.toString() }
+            ?.let { parts ->
+                val word = validId(parts[2]) ?: return@let null
+                val event = validId(parts[3]) ?: return@let null
+                val rating = ReviewRating.entries.find { it.name == parts[4] } ?: return@let null
+                if (history.any { it.id == event } || !queue.remove(word)) return@let null
+                queue.addFirst(word)
+                PendingAnswer(event, lesson.id, word, owner, rating)
+            }
+        if (pending == null) handle.remove<String>("attempt")
+        change { LearningUiState(session = lesson, busy = true, pending = pending, total = history.size + cards.size,
+            newCount = cards.count { it.id in fresh }, position = history.size) }
+        next()
+    }
+
+    private suspend fun answer(attempt: PendingAnswer) {
+        val result = submit(owner, attempt.sessionId, attempt.wordId, attempt.rating, attempt.eventId)
+        if (result == AppResult.Failure(NoResult)) {
+            // A deleted card cannot be submitted. Explicit retry rebuilds the queue from Room.
+            handle.remove<String>("attempt")
+            change { it.copy(pending = null, currentWord = null, revealed = false) }
+        }
+        result.get()
+        handle.remove<String>("attempt")
+        if (queue.firstOrNull() == attempt.wordId) queue.removeFirst()
+        change { it.copy(currentWord = null, progress = null, revealed = false, pending = null) }
+        next()
+    }
+
+    private suspend fun next() {
+        val lesson = checkNotNull(state.value.session)
+        val xp = stats.sessionXp(owner, lesson.id).first()
+        while (queue.isNotEmpty()) {
+            val id = queue.first()
+            val row = words.word(owner, id)
+            if (row == AppResult.Failure(NoResult)) {
+                queue.removeFirst()
+                change { it.copy(total = it.total - 1) }
+                continue
+            }
+            val word = row.get()
+            if (word.userId != owner || word.id != id || word.meta.deletedAt != null) throw ActionFailure(NoResult)
+            val progress = learning.progress(owner, id).get()
+            change { it.copy(currentWord = word, position = it.position + 1, progress = progress, earnedXp = xp) }
+            return
+        }
+        change { it.copy(earnedXp = xp) }
+        complete()
+    }
+
+    private suspend fun complete() {
+        retryFinish = true
+        val closed = finish(owner, checkNotNull(state.value.session).id).get()
+        retryFinish = false
+        change { it.copy(session = closed, completed = closed.id, currentWord = null, pending = null) }
+    }
+}
+
+internal data class LessonSummary(
+    val lesson: LearningSession, val count: Int, val correct: Int, val xp: Long, val duration: Duration,
+    val progress: List<WordProgress>,
+)
+internal data class ResultState(val result: LoadState<LessonSummary> = LoadState.Loading(null)) : UiState
+
+internal class LearningResultViewModel(
+    session: ScreenSession, private val id: UUID?, private val learning: LearningRepository,
+    private val stats: StatisticsRepository,
+) : AccountViewModel<ResultState>(session, ResultState()) {
+    constructor(session: ScreenSession, handle: SavedStateHandle, models: ScreenModels) :
+        this(session, validId(handle.toRoute<LearningResult>().sessionId), models.learning, models.statistics)
+    init { retry() }
+    fun retry() {
+        change { ResultState() }
+        task({ e -> change { ResultState(if (e == NoResult) LoadState.Empty else LoadState.Error(e, null)) } }) {
+            val key = id ?: throw ActionFailure(NoResult)
+            val lesson = learning.session(owner, key).get()
+            val end = lesson.endedAt ?: throw ActionFailure(NoResult)
+            if (lesson.userId != owner || lesson.id != key) throw ActionFailure(NoResult)
+            val history = learning.history(owner, key).get()
+            val xp = stats.sessionXp(owner, key).first()
+            val progress = history.map { it.wordId }.distinct().mapNotNull { learning.progress(owner, it).get() }
+            change { ResultState(LoadState.Success(LessonSummary(lesson, history.size, history.count { it.rating.isCorrect },
+                xp, Duration.between(lesson.startedAt, end), progress))) }
+        }
+    }
+}

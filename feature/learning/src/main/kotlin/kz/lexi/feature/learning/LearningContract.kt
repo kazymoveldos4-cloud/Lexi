@@ -19,6 +19,13 @@ data class PendingAnswer(
 )
 
 data class LearningUiState(
+    val busy: Boolean = false,
+    val revealed: Boolean = false,
+    val total: Int = 0,
+    val position: Int = 0,
+    val newCount: Int = 0,
+    val empty: Boolean = false,
+    val completed: UUID? = null,
     val session: LearningSession? = null,
     val currentWord: Word? = null,
     val progress: WordProgress? = null,
@@ -29,6 +36,8 @@ data class LearningUiState(
 
 sealed interface LearningUiAction : UiAction {
     data class Start(val language: Language) : LearningUiAction
+    data object Reveal : LearningUiAction
+    data object Retry : LearningUiAction
     data class Rate(val rating: ReviewRating) : LearningUiAction
     data object RetryPending : LearningUiAction
     data object Finish : LearningUiAction

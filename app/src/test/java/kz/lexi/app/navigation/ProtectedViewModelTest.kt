@@ -1,0 +1,387 @@
+package kz.lexi.app.navigation
+
+import java.time.*
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kz.lexi.core.common.*
+import kz.lexi.core.model.*
+import kz.lexi.core.presentation.*
+import kz.lexi.domain.*
+import kz.lexi.domain.repository.*
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.test.*
+import kz.lexi.feature.search.*
+import kz.lexi.feature.learning.*
+import kz.lexi.feature.dictionary.*
+import kz.lexi.feature.profile.*
+import kz.lexi.feature.statistics.*
+import org.junit.*
+import org.junit.Assert.*
+
+private class TestStore(val owner: UUID, val now: Instant) : WordRepository, DictionaryRepository,
+    LearningRepository, StatisticsRepository, SettingsRepository, UserRepository {
+    val en = Language.ENGLISH
+    val meta = RecordMeta(now, now)
+    val card = Word(UUID.randomUUID(), owner, en, "water", "су", meta)
+    val cards = MutableStateFlow(listOf(card))
+    val prefs = MutableStateFlow(UserSettings(owner, ZoneId.of("UTC"), 5, null, meta))
+    val person = MutableStateFlow(UserProfile(owner, "Аян", meta))
+    val xp = MutableStateFlow(0L)
+    val events = mutableListOf<ReviewHistory>()
+    val attempts = mutableListOf<UUID>()
+    var lesson: LearningSession? = null
+    var progress: WordProgress? = null
+    var failure: AppError? = null
+    var calls = 0
+    var cancelled = false
+    var finishes = 0
+    var duplicate = false
+    val entry = DictionaryEntry("water", en, Language.KAZAKH, "су", null, null, null)
+
+    override suspend fun lookup(query: String, language: Language, target: Language): AppResult<List<DictionaryEntry>> {
+        calls++
+        if (query == "old") {
+            try { awaitCancellation() } finally { cancelled = true }
+        }
+        if (query == "none") return AppResult.Success(emptyList())
+        return failure?.let { AppResult.Failure(it) } ?: AppResult.Success(listOf(entry.copy(text = query)))
+    }
+
+    override fun observeWords(userId: UUID, language: Language?, query: String) =
+        cards.map { list -> list.filter { it.text.contains(query) || it.translation.contains(query) } }
+    override suspend fun word(userId: UUID, wordId: UUID): AppResult<Word> =
+        cards.value.find { it.id == wordId }?.let { AppResult.Success(it) } ?: AppResult.Failure(NoResult)
+    override suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome> {
+        if (duplicate) return AppResult.Success(SaveOutcome.DUPLICATE)
+        val update = cards.value.any { it.id == word.id }
+        cards.value = cards.value.filterNot { it.id == word.id } + word
+        return AppResult.Success(if (update) SaveOutcome.UPDATED else SaveOutcome.INSERTED)
+    }
+    override suspend fun softDelete(userId: UUID, wordId: UUID, at: Instant): AppResult<Unit> {
+        cards.value = cards.value.filterNot { it.id == wordId }
+        return AppResult.Success(Unit)
+    }
+    override suspend fun newWords(userId: UUID, language: Language) = AppResult.Success(cards.value)
+    override suspend fun due(userId: UUID, language: Language, at: Instant) = AppResult.Success(cards.value)
+    override suspend fun active(userId: UUID) = AppResult.Success(lesson?.takeIf { it.endedAt == null })
+    override suspend fun completed(userId: UUID, language: Language?) =
+        AppResult.Success(listOfNotNull(lesson?.takeIf { it.endedAt != null }))
+    override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress)
+    override suspend fun start(session: LearningSession) = AppResult.Success(session.also { lesson = it })
+    override suspend fun session(userId: UUID, sessionId: UUID) = AppResult.Success(checkNotNull(lesson))
+    override suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): AppResult<LearningSession> {
+        finishes++
+        return AppResult.Success(checkNotNull(lesson).copy(endedAt = at).also { lesson = it })
+    }
+    override suspend fun history(userId: UUID, sessionId: UUID) = AppResult.Success(events.toList())
+    override suspend fun event(userId: UUID, eventId: UUID) = AppResult.Success(events.find { it.id == eventId })
+    override suspend fun commitReview(write: ReviewWrite): AppResult<ReviewHistory> {
+        attempts.add(write.history.id)
+        delay(10)
+        failure?.let { return AppResult.Failure(it) }
+        events.add(write.history)
+        progress = write.updated
+        xp.value = events.sumOf { it.earnedXp.toLong() }
+        return AppResult.Success(write.history)
+    }
+
+    override fun vocabulary(userId: UUID, at: Instant, language: Language?) =
+        cards.map { VocabularyStats(it.size.toLong(), 0, 0, it.size.toLong(), 0.0) }
+    override fun sessionXp(userId: UUID, sessionId: UUID) = xp
+    override fun totalXp(userId: UUID) = xp
+    override fun goal(userId: UUID, day: LocalDate, zone: ZoneId) = error("unused")
+    override fun streak(userId: UUID, day: LocalDate, zone: ZoneId) = daily(userId, day, zone).map { it.streakDays }
+    override fun daily(userId: UUID, day: LocalDate, zone: ZoneId) =
+        xp.map { DailyStats(userId, day, zone, if (it == 0L) 0 else 1, it, if (it == 0L) 0 else 1) }
+    override suspend fun period(userId: UUID, from: LocalDate, through: LocalDate, zone: ZoneId) =
+        AppResult.Success((0L..6L).map { daily(userId, from.plusDays(it), zone).first() })
+
+    override suspend fun activeUser() = AppResult.Success(User(owner, meta))
+    override fun observeProfile(userId: UUID) = person.map { AppResult.Success(it) }
+    override suspend fun profile(userId: UUID) = AppResult.Success(person.value)
+    override suspend fun updateProfile(userId: UUID, displayName: String) =
+        AppResult.Success(person.value.copy(displayName = displayName).also { person.value = it })
+    override fun observe(userId: UUID) = prefs
+    override fun observeResult(userId: UUID) = prefs.map { AppResult.Success(it) }
+    override suspend fun settings(userId: UUID) = AppResult.Success(prefs.value)
+    override suspend fun updateZone(userId: UUID, zoneId: ZoneId) =
+        AppResult.Success(prefs.update { it.copy(zoneId = zoneId) })
+    override suspend fun updateGoal(userId: UUID, reviews: Int) =
+        AppResult.Success(prefs.update { it.copy(dailyReviewGoal = reviews) })
+    override suspend fun updateReminder(userId: UUID, time: LocalTime?) =
+        AppResult.Success(prefs.update { it.copy(reminderTime = time) })
+    override suspend fun updateTranslationLanguage(userId: UUID, language: Language) =
+        AppResult.Success(prefs.update { it.copy(translationLanguage = language) })
+    override suspend fun fetchRemoteProgress(userId: UUID, wordId: UUID) = error("unexpected network")
+    override suspend fun fetchRemoteSession(userId: UUID, sessionId: UUID) = error("unexpected network")
+    override suspend fun fetchRemoteEvent(userId: UUID, eventId: UUID) = error("unexpected network")
+    override suspend fun fetchRemoteSettings(userId: UUID) = error("unexpected network")
+    override suspend fun fetchRemoteProfile(userId: UUID) = error("unexpected network")
+    override suspend fun fetchRemoteWord(userId: UUID, wordId: UUID) = error("unexpected network")
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProtectedViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val account = AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID())
+    private val source = MutableStateFlow<AuthState>(account)
+    private val session = ScreenSession(account, source)
+    private var now = Instant.parse("2026-12-23T23:59:30Z")
+    private val clock = ClockProvider { now }
+    private val db = TestStore(account.owner, now)
+    private fun flush() = dispatcher.scheduler.runCurrent()
+    private fun tick(ms: Long) { dispatcher.scheduler.advanceTimeBy(ms); flush() }
+
+    @Before fun setup() = Dispatchers.setMain(dispatcher)
+    @After fun teardown() {
+        source.value = AuthState.LoggedOut
+        flush()
+        Dispatchers.resetMain()
+    }
+    private fun search() = SearchViewModel(session, db, db, clock, IdGenerator.RANDOM)
+    private fun lesson(handle: SavedStateHandle = SavedStateHandle()) =
+        LearningViewModel(session, handle, db.en, db, db, db, clock, IdGenerator.RANDOM)
+    private fun SearchViewModel.query(text: String) {
+        onAction(SearchUiAction.QueryChanged(text))
+        onAction(SearchUiAction.Submit)
+        flush()
+    }
+
+    @Test fun explicitSearchCancelsOldAndSuppressesDuplicates() {
+        val vm = search()
+        assertEquals(LoadState.Idle, vm.state.value.results)
+        vm.query("old")
+        assertTrue(vm.state.value.results is LoadState.Loading)
+        vm.query("water")
+        assertTrue(db.cancelled)
+        assertEquals(LoadState.Success(listOf(db.entry)), vm.state.value.results)
+        vm.onAction(SearchUiAction.Submit)
+        flush()
+        assertEquals(2, db.calls)
+        vm.onAction(SearchUiAction.SaveWord(db.entry, "жаңа"))
+        flush()
+        assertEquals("жаңа", db.cards.value.last().translation)
+        db.duplicate = true
+        vm.onAction(SearchUiAction.SaveWord(db.entry, "жаңа"))
+        flush()
+        assertEquals(SaveOutcome.DUPLICATE, vm.state.value.saved)
+    }
+
+    @Test fun emptyErrorAndRetry() {
+        val vm = search()
+        vm.query("none")
+        assertEquals(LoadState.Empty, vm.state.value.results)
+        db.failure = NetworkError.Timeout
+        vm.query("water")
+        assertTrue(vm.state.value.results is LoadState.Error)
+        db.failure = null
+        vm.onAction(SearchUiAction.Retry)
+        flush()
+        assertTrue(vm.state.value.results is LoadState.Success)
+    }
+
+    @Test fun scopeCancellationCancelsLookup() {
+        val vm = search()
+        vm.query("old")
+        vm.viewModelScope.cancel()
+        flush()
+        assertTrue(db.cancelled)
+    }
+
+    @Test fun dictionaryObservesChangesAndRequiresConfirmation() {
+        val vm = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        flush()
+        assertEquals(LoadState.Success(db.cards.value), vm.state.value.savedWords)
+        vm.onAction(DictionaryUiAction.DeleteWord(db.card.id))
+        flush()
+        assertTrue(db.cards.value.isNotEmpty())
+        vm.onAction(DictionaryUiAction.Confirm)
+        flush()
+        assertEquals(LoadState.Empty, vm.state.value.savedWords)
+        vm.onAction(DictionaryUiAction.Add("apple", "алма", db.en))
+        flush()
+        assertEquals(LoadState.Success(db.cards.value), vm.state.value.savedWords)
+    }
+
+    @Test fun detailEditAndOwnerMismatch() {
+        val vm = WordDetailsViewModel(session, db.card.id, db, db, clock)
+        flush()
+        vm.edit("water", "сулар")
+        flush()
+        assertEquals("сулар", (vm.state.value.word as LoadState.Success).data.translation)
+        db.cards.value = listOf(db.card.copy(userId = UUID.randomUUID()))
+        vm.retry()
+        flush()
+        assertEquals(LoadState.Empty, vm.state.value.word)
+    }
+
+    @Test fun rapidAnswerAndRetryKeepOneEventAndOneFinish() {
+        val vm = lesson()
+        flush()
+        val rate = LearningUiAction.Rate(ReviewRating.GOOD)
+        vm.onAction(LearningUiAction.Reveal)
+        db.failure = StorageError.WRITE
+        vm.onAction(rate)
+        vm.onAction(rate)
+        flush()
+        assertTrue(vm.state.value.busy)
+        assertEquals(1, db.attempts.size)
+        tick(11)
+        assertEquals(StorageError.WRITE, vm.state.value.error)
+        assertEquals(db.card, vm.state.value.currentWord)
+        assertTrue(db.events.isEmpty())
+        db.failure = null
+        now = now.plusSeconds(75)
+        vm.onAction(LearningUiAction.RetryPending)
+        tick(11)
+        assertEquals(2, db.attempts.size)
+        assertEquals(1, db.attempts.distinct().size)
+        assertEquals(1, db.events.size)
+        assertEquals(1, db.finishes)
+        assertEquals(db.lesson!!.id, vm.state.value.completed)
+        val result = LearningResultViewModel(session, db.lesson!!.id, db, db)
+        flush()
+        val data = (result.state.value.result as LoadState.Success).data
+        assertEquals(10L, data.xp)
+        assertEquals(1, data.correct)
+        assertEquals(75L, data.duration.seconds)
+        assertEquals(1, db.finishes)
+    }
+
+    @Test fun restoredPendingAttemptDoesNotChangeId() {
+        val handle = SavedStateHandle()
+        val first = lesson(handle)
+        flush()
+        first.onAction(LearningUiAction.Reveal)
+        first.onAction(LearningUiAction.Rate(ReviewRating.HARD))
+        flush()
+        val event = first.state.value.pending!!.eventId
+        first.viewModelScope.cancel()
+        val next = lesson(handle)
+        flush()
+        assertEquals(event, next.state.value.pending?.eventId)
+        next.onAction(LearningUiAction.RetryPending)
+        tick(11)
+        assertEquals(event, db.events.single().id)
+    }
+
+    @Test fun logoutDuringRatingCancelsWriteAndClearsCard() {
+        val vm = lesson()
+        flush()
+        vm.onAction(LearningUiAction.Reveal)
+        vm.onAction(LearningUiAction.Rate(ReviewRating.EASY))
+        flush()
+        assertEquals(1, db.attempts.size)
+        source.value = AuthState.LoggedOut
+        tick(20)
+        assertTrue(db.events.isEmpty())
+        assertNull(vm.state.value.currentWord)
+        assertNull(vm.state.value.pending)
+        assertNull(vm.state.value.completed)
+    }
+
+    @Test fun restoredAttemptAlreadyInHistoryIsNeverReplayed() {
+        val saved = SavedStateHandle()
+        val vm = lesson(saved)
+        flush()
+        vm.onAction(LearningUiAction.Reveal)
+        vm.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        val pending = checkNotNull(vm.state.value.pending)
+        vm.viewModelScope.cancel()
+        db.events += ReviewHistory(pending.eventId, pending.userId, pending.sessionId, pending.wordId,
+            pending.rating, 10, now, db.meta)
+        db.xp.value = 10
+        val restored = lesson(saved)
+        tick(20)
+        assertNull(restored.state.value.pending)
+        assertEquals(pending.sessionId, restored.state.value.completed)
+        assertEquals(1, db.events.size)
+        assertEquals(1, db.attempts.size)
+        assertEquals(10L, restored.state.value.earnedXp)
+    }
+
+    @Test fun deletedCardIsNotRetriedAsAnAnswer() {
+        val vm = lesson()
+        flush()
+        db.cards.value = emptyList()
+        vm.onAction(LearningUiAction.Reveal)
+        vm.onAction(LearningUiAction.Rate(ReviewRating.HARD))
+        flush()
+        assertEquals(NoResult, vm.state.value.error)
+        assertNull(vm.state.value.pending)
+        vm.onAction(LearningUiAction.Retry)
+        flush()
+        assertEquals(db.lesson!!.id, vm.state.value.completed)
+        assertTrue(db.attempts.isEmpty())
+    }
+
+    @Test fun restoredSessionSkipsAlreadyPersistedAnswers() {
+        val first = lesson()
+        flush()
+        val id = first.state.value.session!!.id
+        first.viewModelScope.cancel()
+        db.events += ReviewHistory(UUID.randomUUID(), account.owner, id, db.card.id, ReviewRating.HARD, 5, now, db.meta)
+        val next = lesson()
+        flush()
+        assertEquals(id, next.state.value.completed)
+        assertTrue(db.attempts.isEmpty())
+    }
+
+    @Test fun dashboardRollsDayAndZoneAndRefreshesProfile() {
+        val home = HomeViewModel(session, db, db, db, db, clock)
+        val stats = StatisticsViewModel(session, db, db, db, clock)
+        flush()
+        assertEquals("Аян", home.state.value.profile?.displayName)
+        assertEquals(1L, home.state.value.newWords)
+        db.xp.value = 15
+        db.person.value = db.person.value.copy(displayName = "Айша")
+        now = now.plusSeconds(30)
+        tick(30_000)
+        assertEquals(LocalDate.of(2026, 12, 24), home.state.value.dailyStats?.day)
+        assertEquals("Айша", home.state.value.profile?.displayName)
+        assertEquals(15L, stats.state.value.totalXp)
+        db.prefs.value = db.prefs.value.copy(zoneId = ZoneId.of("America/New_York"), dailyReviewGoal = 22)
+        flush()
+        assertEquals(22, home.state.value.dailyGoal)
+        assertEquals(LocalDate.of(2026, 12, 23), stats.state.value.today?.day)
+        assertEquals(7, (stats.state.value.dailyStats as LoadState.Success).data.size)
+    }
+
+    @Test fun profileSettingsLogoutAndValidation() {
+        val profile = ProfileViewModel(session, db) { source.value = AuthState.LoggedOut }
+        val settings = SettingsViewModel(session, db)
+        flush()
+        profile.onAction(ProfileUiAction.Rename("Айша"))
+        settings.onAction(ProfileUiAction.UpdateGoal(0))
+        flush()
+        assertEquals("Айша", profile.state.value.profile?.displayName)
+        assertTrue(settings.state.value.error is ValidationError)
+        settings.onAction(ProfileUiAction.UpdateGoal(12))
+        flush()
+        assertEquals(12, settings.state.value.dailyGoal)
+        profile.onAction(ProfileUiAction.SignOut)
+        flush()
+        assertNull(profile.state.value.profile)
+        assertNull(settings.state.value.settings)
+    }
+
+    @Test fun newEpochClearsAllProtectedStateAndPreventsStaleActions() {
+        val vm = search()
+        vm.query("old")
+        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        val learning = lesson()
+        flush()
+        source.value = account.copy(epoch = UUID.randomUUID())
+        flush()
+        assertTrue(db.cancelled)
+        assertEquals(LoadState.Idle, vm.state.value.results)
+        assertEquals(LoadState.Idle, list.state.value.savedWords)
+        assertNull(learning.state.value.currentWord)
+        list.onAction(DictionaryUiAction.Add("apple", "алма", db.en))
+        flush()
+        assertEquals(1, db.cards.value.size)
+    }
+}
