@@ -1,0 +1,228 @@
+package kz.lexi.data.repository.auth
+
+import java.time.Duration
+import kz.lexi.data.repository.AccountKey
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kz.lexi.core.common.*
+import kz.lexi.core.model.User
+import kz.lexi.data.network.auth.*
+
+data class BootTime(val boot: Int, val millis: Long) {
+    init { require(boot >= 0 && millis >= 0) }
+}
+
+fun interface BootClock { fun sample(): BootTime? }
+
+class SavedSession(val tokens: Tokens, val verifiedAt: Long, val anchor: BootTime? = null)
+
+interface SessionVault {
+    suspend fun read(): SavedSession?
+    suspend fun write(value: SavedSession)
+    suspend fun clear()
+}
+
+interface LocalAccounts {
+    suspend fun initialize(owner: UUID): AppResult<User>
+    suspend fun existing(owner: UUID): AppResult<User>
+}
+
+class ActiveAccount(val user: User, val epoch: UUID, val offline: Boolean)
+
+class SessionManager(
+    private val remote: AuthRemote,
+    private val vault: SessionVault,
+    private val accounts: LocalAccounts,
+    private val clock: ClockProvider,
+    private val bootClock: BootClock,
+) {
+    private val lock = Mutex()
+    private val refreshLock = Mutex()
+    private var generation = 0L
+    private var saved: SavedSession? = null
+    private var loaded = false
+    private var pendingVerification = false
+    private val mutable = MutableStateFlow<ActiveAccount?>(null)
+    val active = mutable.asStateFlow()
+    private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
+    private val storageFailure = AppResult.Failure(StorageError.WRITE)
+    private fun now() = clock.now().epochSecond
+
+    private fun graceMillis(session: SavedSession): Long {
+        val then = session.anchor ?: return 0
+        val current = bootClock.sample() ?: return 0
+        if (current.boot != then.boot || current.millis < then.millis) return 0
+        return (Duration.ofHours(24).toMillis() - (current.millis - then.millis)).coerceAtLeast(0)
+    }
+
+    private fun withinGrace(session: SavedSession) = graceMillis(session) > 0
+
+    private fun remainingLocked(key: AccountKey): Long {
+        val account = mutable.value ?: return 0
+        val session = saved ?: return 0
+        if (account.epoch != key.epoch || account.user.id != key.owner || session.tokens.owner != key.owner) return 0
+        return graceMillis(session)
+    }
+
+    internal suspend fun remaining(key: AccountKey) = lock.withLock { remainingLocked(key) }
+
+    internal suspend fun <T> localWrite(key: AccountKey, transaction: suspend (UUID) -> AppResult<T>): AppResult<T> =
+        lock.withLock {
+            if (remainingLocked(key) <= 0) return@withLock denied
+            val result = transaction(key.owner)
+            if (result is AppResult.Failure || remainingLocked(key) > 0) result else denied
+        }
+
+    private suspend fun erase(): Boolean {
+        generation++
+        saved = null
+        mutable.value = null
+        loaded = true
+        return try {
+            withContext(NonCancellable) { vault.clear() }
+            true
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+    }
+
+    suspend fun begin(): Long = lock.withLock { ++generation }
+
+    suspend fun accept(ticket: Long, tokens: Tokens): AppResult<User> {
+        val identity = remote.current(tokens.access)
+        if (identity is AppResult.Failure) return identity
+        if ((identity as AppResult.Success).value != tokens.owner) return denied
+        return lock.withLock {
+            if (ticket != generation) return@withLock denied
+            val local = accounts.initialize(tokens.owner)
+            if (local is AppResult.Failure) return@withLock local
+            val user = (local as AppResult.Success).value
+            if (user.id != tokens.owner) return@withLock denied
+            if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
+            generation++
+            pendingVerification = false
+            mutable.value = ActiveAccount(user, UUID.randomUUID(), false)
+            local
+        }
+    }
+
+    private suspend fun persist(next: SavedSession): Boolean = try {
+        withContext(NonCancellable) {
+            vault.write(next)
+            saved = next
+            loaded = true
+        }
+        true
+    } catch (e: CancellationException) { throw e } catch (_: Exception) {
+        erase()
+        false
+    }
+
+    suspend fun signOut(owner: UUID): AppResult<Unit> {
+        val previous = lock.withLock {
+            val current = saved ?: return denied
+            if (current.tokens.owner != owner) return denied
+            if (!erase()) return storageFailure
+            current
+        }
+        return remote.logout(previous.tokens.access)
+    }
+
+    suspend fun restore(): AppResult<User?> = refreshLock.withLock {
+        val (ticket, previous) = lock.withLock {
+            if (!loaded) {
+                try {
+                    saved = vault.read()
+                    loaded = true
+                } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                    erase()
+                    return AppResult.Failure(StorageError.CORRUPTED)
+                }
+            }
+            generation to (saved ?: return AppResult.Success(null))
+        }
+        checkSession(ticket, previous)
+    }
+
+    // Refresh only while this same account and navigation epoch are still active.
+    suspend fun maintain(): AppResult<User?> = refreshLock.withLock {
+        val (ticket, previous) = lock.withLock {
+            val account = mutable.value ?: return AppResult.Success(null)
+            val old = saved ?: return denied
+            if (!pendingVerification && !account.offline && withinGrace(old) && old.tokens.expiresAt > now() + 60) return AppResult.Success(account.user)
+            generation to old
+        }
+        checkSession(ticket, previous)
+    }
+
+    private suspend fun checkSession(ticket: Long, previous: SavedSession): AppResult<User?> {
+        val old = previous.tokens
+        var tokens = old
+        if (old.expiresAt <= now() + 60) {
+            when (val result = remote.refresh(old.refresh)) {
+                is AppResult.Failure -> return failed(ticket, previous, result)
+                is AppResult.Success -> tokens = result.value
+            }
+            if (tokens.owner != old.owner) return failed(ticket, previous, denied)
+            // Rotation consumes the old refresh token. Keep the last verified timestamp
+            // and block cloud requests until /user confirms this pair.
+            val committed = withContext(NonCancellable) {
+                lock.withLock {
+                    if (generation != ticket) return@withLock false
+                    pendingVerification = true
+                    persist(SavedSession(tokens, previous.verifiedAt, previous.anchor))
+                }
+            }
+            if (!committed) return storageFailure
+        }
+        val identity = remote.current(tokens.access)
+        if (identity is AppResult.Failure) return failed(ticket, previous, identity)
+        if ((identity as AppResult.Success).value != old.owner) return failed(ticket, previous, denied)
+        return lock.withLock {
+            if (ticket != generation) return@withLock denied
+            val user = accounts.initialize(old.owner)
+            if (user is AppResult.Failure) {
+                erase()
+                return@withLock user
+            }
+            if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
+            pendingVerification = false
+            val epoch = mutable.value?.epoch ?: UUID.randomUUID()
+            mutable.value = ActiveAccount((user as AppResult.Success).value, epoch, false)
+            user
+        }
+    }
+
+    private fun transient(failure: AppResult.Failure) = failure.error == NetworkError.Offline ||
+        failure.error == NetworkError.Timeout || failure.error == NetworkError.RateLimited ||
+        failure.error is NetworkError.Server
+
+    private suspend fun failed(ticket: Long, previous: SavedSession, failure: AppResult.Failure): AppResult<User?> =
+        lock.withLock {
+            if (ticket != generation) return@withLock denied
+            if (transient(failure) && withinGrace(previous)) {
+                val local = accounts.existing(previous.tokens.owner)
+                if (local is AppResult.Success && local.value.id == previous.tokens.owner) {
+                    mutable.value = ActiveAccount(local.value, mutable.value?.epoch ?: UUID.randomUUID(), true)
+                    return@withLock local
+                }
+            }
+            if (!transient(failure)) erase() else mutable.value = null
+            failure
+        }
+
+    internal suspend fun <T> authorized(owner: UUID, action: suspend (String) -> AppResult<T>): AppResult<T> {
+        val account = active.value ?: return denied
+        if (account.user.id != owner) return denied
+        val check = maintain()
+        if (check is AppResult.Failure) return check
+        val token = lock.withLock {
+            if (mutable.value?.epoch != account.epoch) return denied
+            if (pendingVerification || mutable.value?.offline != false) return AppResult.Failure(NetworkError.Offline)
+            saved?.tokens?.access ?: return denied
+        }
+        val result = action(token)
+        return if (active.value?.epoch == account.epoch) result else denied
+    }
+}

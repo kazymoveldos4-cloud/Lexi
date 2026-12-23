@@ -22,7 +22,8 @@ import kz.lexi.core.model.Language
 import kz.lexi.feature.onboarding.OnboardingUiAction
 import kz.lexi.feature.onboarding.OnboardingViewModel
 
-private val labels = mapOf(
+internal val labels = mapOf(
+    Language.KAZAKH to R.string.kk_language,
     Language.ENGLISH to R.string.english,
     Language.SPANISH to R.string.spanish,
     Language.GERMAN to R.string.german,

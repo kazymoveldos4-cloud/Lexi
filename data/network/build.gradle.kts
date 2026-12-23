@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.jvm)
 }
 
@@ -15,5 +16,14 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core:common"))
+    api(project(":core:common"))
+    api(project(":core:model"))
+    api(libs.okhttp)
+    api(libs.retrofit)
+    api(libs.serialization.json)
+    implementation(libs.retrofit.json)
+    implementation(libs.coroutines.core)
+    testImplementation(libs.junit)
+    testImplementation(libs.mockwebserver)
+    testImplementation(libs.okhttp.tls)
 }

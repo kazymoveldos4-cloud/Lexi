@@ -54,6 +54,14 @@ abstract class UserSettingsDao {
 
     @Query(
         """
+        UPDATE user_settings SET zone_id = :zone, updated_at = :at, sync_status = 'PENDING'
+        WHERE user_id = :userId AND deleted_at IS NULL AND updated_at < :at AND sync_status != 'CONFLICT'
+        """
+    )
+    abstract suspend fun updateZone(userId: UUID, zone: ZoneId, at: Instant): Int
+
+    @Query(
+        """
         UPDATE user_settings SET daily_review_goal = :goal, updated_at = :at, sync_status = 'PENDING'
         WHERE user_id = :userId AND deleted_at IS NULL AND updated_at < :at AND sync_status != 'CONFLICT' AND :goal > 0
         """

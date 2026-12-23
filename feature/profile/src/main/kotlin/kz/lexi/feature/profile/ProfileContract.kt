@@ -9,6 +9,8 @@ import kz.lexi.core.presentation.UiAction
 import kz.lexi.core.presentation.UiState
 
 data class ProfileUiState(
+    val user: kz.lexi.core.model.User? = null,
+    val loading: Boolean = true,
     val profile: UserProfile? = null,
     val settings: UserSettings? = null,
     val saving: Boolean = false,
@@ -19,6 +21,9 @@ data class ProfileUiState(
 }
 
 sealed interface ProfileUiAction : UiAction {
+    data object Retry : ProfileUiAction
+    data class Rename(val name: String) : ProfileUiAction
+    data class Zone(val zone: String) : ProfileUiAction
     data class UpdateGoal(val reviews: Int) : ProfileUiAction
     data class UpdateReminder(val time: LocalTime?) : ProfileUiAction
     data class ChangeTranslation(val language: Language) : ProfileUiAction

@@ -27,11 +27,10 @@ internal sealed interface MainTab
 
 internal sealed interface AuthState {
     data object Checking : AuthState
-    data object Unavailable : AuthState
     data object SignedOut : AuthState
     data object LoggedOut : AuthState
     // Local navigation epoch changes at every new sign-in. Never a credential.
-    data class Confirmed(val owner: UUID, val epoch: UUID) : AuthState
+    data class Confirmed(val owner: UUID, val epoch: UUID, val offline: Boolean = false) : AuthState
 }
 
 internal interface SessionSource {

@@ -23,6 +23,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test migrations and owner isolation in disposable PostgreSQL
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          test -x "$PG_BIN/initdb"
+          python3 supabase/tests/run_local.py
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

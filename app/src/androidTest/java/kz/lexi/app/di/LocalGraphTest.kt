@@ -35,6 +35,12 @@ class LocalGraphTest {
 
     @Test fun applicationGraphSharesBindingsWithoutReadingProductionRows() {
         val graph = EntryPointAccessors.fromApplication(context, DebugGraph::class.java)
+        assertSame(graph.wordRepository(), graph.wordRepository())
+        assertSame(graph.dictionaryRepository(), graph.dictionaryRepository())
+        assertSame(graph.learningRepository(), graph.learningRepository())
+        assertSame(graph.statisticsRepository(), graph.statisticsRepository())
+        assertSame(graph.userRepository(), graph.userRepository())
+        assertSame(graph.settingsRepository(), graph.settingsRepository())
         assertSame(graph.database(), graph.database())
         assertSame(graph.transactions(), graph.transactions())
         assertSame(graph.storage(), graph.storage())
@@ -61,6 +67,17 @@ class LocalGraphTest {
     }
 
     private fun <T> AppResult<T>.value(): T = (this as AppResult.Success).value
+
+    @Test fun zoneEditRejectsEarlierAckAndPreservesProfile() = isolated { local, _ ->
+        val saved = local.settings(a).value()
+        val target = ZoneId.of("Asia/Almaty")
+        assertEquals(AppResult.Success(Unit), local.updateZone(a, target))
+        assertEquals(AppResult.Failure(SyncError.CONFLICT),
+            local.sync.acknowledge(a, RecordKind.USER_SETTINGS, a, saved.meta.updatedAt, false))
+        assertEquals(saved.copy(zoneId = target, meta = meta.copy(updatedAt = at.plusNanos(1))), local.settings(a).value())
+        assertEquals(zone, local.settings(b).value().zoneId)
+        assertEquals("Test", local.profile(a).value().displayName)
+    }
 
     @Test fun settingsAreIsolatedWithFixedClock() = isolated { local, _ ->
         assertEquals(AppResult.Success(Unit), local.updateGoal(a, 20))
@@ -99,11 +116,49 @@ class LocalGraphTest {
         }
     }
 
+    @Test fun singleOpenSessionAndNewWordQueue() = isolated { local, writes ->
+        assertNull(local.active(a).value())
+        assertTrue(local.newWords(a, word.language).value().isEmpty())
+        writes.saveWord(a, word).value()
+        assertEquals(listOf(word), local.newWords(a, word.language).value())
+        val attempts = listOf(session, session.copy(id = UUID.randomUUID())).map { candidate ->
+            async { local.start(a, candidate).value() }
+        }.awaitAll()
+        assertEquals(attempts.first(), attempts.last())
+        val open = requireNotNull(local.active(a).value())
+        assertEquals(open, attempts.first())
+        assertNull(local.active(b).value())
+        assertEquals(AppResult.Failure(SyncError.CONFLICT),
+            local.start(a, session.copy(id = UUID.randomUUID(), language = Language.FRENCH)))
+        val before = local.statistics.vocabulary(a, null, at).first().value()
+        assertEquals(VocabularyStats(1, 0, 0, 1, 0.0), before)
+        val previous = requireNotNull(local.progress(a, word.id).value())
+        val time = at.plusSeconds(10)
+        val result = SpacedRepetition.calculate(previous, ReviewRating.GOOD, time)
+        val event = ReviewHistory(UUID.randomUUID(), a, open.id, word.id, ReviewRating.GOOD,
+            result.xp, time, RecordMeta(time, time))
+        val write = ReviewWrite(event, previous, result.progress)
+        writes.commitReview(a, write).value()
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), local.finish(a, open.id, at))
+        assertTrue(local.newWords(a, word.language).value().isEmpty())
+        assertEquals(VocabularyStats(1, 1, 0, 0, 10.0),
+            local.statistics.vocabulary(a, word.language, time).first().value())
+        val closed = local.finish(a, open.id, time).value()
+        assertNull(local.active(a).value())
+        assertEquals(listOf(closed), local.completed(a, null).value())
+        assertEquals(event, writes.commitReview(a, write).value())
+        local.softDelete(a, word.id).value()
+        assertEquals(VocabularyStats(0, 0, 0, 0, 0.0), local.statistics.vocabulary(a, null, time).first().value())
+        assertEquals(listOf(event), local.history(a, open.id).value())
+        assertEquals(10L, local.statistics.sessionXp(a, open.id).first().value())
+    }
+
     @Test fun reviewAndStatisticsShareOneDatabase() = isolated { local, writes ->
         writes.saveWord(a, word).value()
         local.start(a, session).value()
         assertEquals(1L, local.observeDueCount(a, word.language, at).first().value())
         val initial = WordProgress(a, word.id, 0, 0, 0, null, meta)
+        assertEquals(initial, local.progress(a, word.id).value())
         for (i in 1L..3L) {
             val previous = local.progress(a, word.id).value()
             val rating = ReviewRating.GOOD
@@ -114,7 +169,7 @@ class LocalGraphTest {
             assertEquals(event, writes.commitReview(a, request).value())
             val stored = local.observeProgress(a, word.id).first().value()!!
             assertEquals(result.progress.nextReviewAt, stored.nextReviewAt)
-            assertEquals(at.plusNanos(i - 1), stored.meta.updatedAt)
+            assertEquals(at.plusNanos(i), stored.meta.updatedAt)
         }
         assertTrue(local.due(a, word.language, at).value().isEmpty())
         assertEquals(3, local.history(a, session.id).value().size)

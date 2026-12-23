@@ -22,12 +22,14 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @javax.inject.Inject internal lateinit var screens: kz.lexi.app.navigation.ScreenModels
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             MaterialTheme {
-                LexiApp()
+                LexiApp(screens)
             }
         }
     }

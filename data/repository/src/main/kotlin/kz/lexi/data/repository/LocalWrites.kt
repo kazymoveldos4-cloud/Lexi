@@ -1,5 +1,6 @@
 package kz.lexi.data.repository
 
+import java.time.Instant
 import java.util.UUID
 import kz.lexi.core.common.AppResult
 import kz.lexi.core.model.ReviewHistory
@@ -16,8 +17,8 @@ class LocalWrites(private val database: DatabaseTransactions) {
     suspend fun commitReview(owner: UUID, write: ReviewWrite): AppResult<ReviewHistory> =
         database.commitReview(owner, write.change())
 
-    suspend fun saveWord(owner: UUID, word: Word): AppResult<SaveOutcome> =
-        database.saveWord(owner, word.entity()).map { it.outcome() }
+    suspend fun saveWord(owner: UUID, word: Word, at: Instant = word.meta.updatedAt): AppResult<SaveOutcome> =
+        database.saveWord(owner, word.entity(), at).map { it.outcome() }
 }
 
 internal fun ReviewWrite.change() = ReviewChange(history, expected, updated)

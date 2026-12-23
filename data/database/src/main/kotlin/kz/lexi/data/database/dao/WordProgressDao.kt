@@ -69,6 +69,17 @@ abstract class WordProgressDao {
     )
     abstract suspend fun due(userId: UUID, language: Language, at: Instant): List<WordEntity>
 
+    @Query(
+        """
+        SELECT w.* FROM words w LEFT JOIN word_progress p ON p.user_id = w.user_id AND p.word_id = w.id
+        WHERE w.user_id = :owner AND w.active_key = 'active' AND w.deleted_at IS NULL
+          AND w.language = :language AND p.deleted_at IS NULL AND p.next_review_at IS NULL
+          AND COALESCE(p.correct_count, 0) = 0 AND COALESCE(p.incorrect_count, 0) = 0
+        ORDER BY w.id
+        """
+    )
+    abstract suspend fun newWords(owner: UUID, language: Language): List<WordEntity>
+
     @Query(DUE_COUNT_SQL)
     abstract suspend fun dueCount(userId: UUID, language: Language, at: Instant): Long
 

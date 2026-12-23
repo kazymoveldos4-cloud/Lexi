@@ -93,11 +93,25 @@ data class DailyStats(
     val reviewCount: Int,
     val earnedXp: Long,
     val streakDays: Int,
+    val correctCount: Int = 0,
 ) {
     init {
+        require(correctCount in 0..reviewCount)
         require(reviewCount >= 0 && earnedXp >= 0 && streakDays >= 0)
         require(if (reviewCount == 0) earnedXp == 0L && streakDays == 0 else streakDays > 0)
     }
 
     fun includes(moment: Instant): Boolean = moment.atZone(zoneId).toLocalDate() == day
 }
+
+data class GoalProgress(val reviews: Int, val goal: Int) {
+    val reached: Boolean get() = reviews >= goal
+}
+
+data class VocabularyStats(
+    val total: Long,
+    val reviewed: Long,
+    val mastered: Long,
+    val due: Long,
+    val averageMastery: Double,
+)

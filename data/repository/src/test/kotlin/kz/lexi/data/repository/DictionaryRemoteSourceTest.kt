@@ -1,0 +1,74 @@
+package kz.lexi.data.repository
+
+import java.net.UnknownHostException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
+import kz.lexi.core.common.*
+import kz.lexi.core.model.Language
+import kz.lexi.data.network.api.dictionary.DictionaryApi
+import kz.lexi.data.network.api.translation.TranslationApi
+import kz.lexi.data.network.datasource.*
+import kz.lexi.data.network.dto.dictionary.*
+import kz.lexi.data.network.dto.translation.*
+import kz.lexi.data.network.error.NetworkExecutor
+import org.junit.Assert.*
+import org.junit.Test
+import retrofit2.Response
+
+class DictionaryRemoteSourceTest {
+    private var dictionaryCalls = 0
+    private var failure: Exception? = null
+    private var status = 200
+    private val executor = NetworkExecutor()
+    private val translator = TranslationSource(object : TranslationApi {
+        override suspend fun translate(query: String, pair: String) =
+            Response.success(TranslationDto(JsonPrimitive(status), TextDto("Су")))
+    }, executor)
+    private val english = EnglishSource(object : DictionaryApi {
+        override suspend fun entries(word: String): Response<List<EntryDto>> {
+            dictionaryCalls++
+            failure?.let { throw it }
+            val meanings = listOf(MeaningDto("noun", listOf(DefinitionDto("liquid"), DefinitionDto("sea"))))
+            return Response.success(listOf(EntryDto(word, "/w/", meanings = meanings)))
+        }
+    }, executor)
+    private val remote = DictionaryRemoteSource(translator, english)
+
+    @Test fun definitionsKeepMandatoryTranslation() = runBlocking {
+        val entries = (remote.lookup(" water ", Language.ENGLISH, Language.KAZAKH) as AppResult.Success).value
+        assertEquals(listOf("liquid", "sea"), entries.map { it.definition })
+        assertTrue(entries.all { it.text == "water" && it.translation == "Су" && it.transcription == "/w/" })
+    }
+
+    @Test fun optionalDictionaryCanFail() = runBlocking {
+        failure = UnknownHostException()
+        val result = remote.lookup("water", Language.ENGLISH, Language.KAZAKH) as AppResult.Success
+        assertEquals("Су", result.value.single().translation)
+        assertNull(result.value.single().definition)
+        assertEquals(1, dictionaryCalls)
+    }
+
+    @Test fun mandatoryFailureStopsLookup() = runBlocking {
+        status = 429
+        assertEquals(AppResult.Failure(NetworkError.RateLimited),
+            remote.lookup("water", Language.ENGLISH, Language.KAZAKH))
+        assertEquals(0, dictionaryCalls)
+    }
+
+    @Test fun nonEnglishHasNoInventedDetails() = runBlocking {
+        val result = remote.lookup("물", Language.KOREAN, Language.KAZAKH) as AppResult.Success
+        val entry = result.value.single()
+        assertEquals("Су", entry.translation)
+        assertNull(entry.definition)
+        assertNull(entry.transcription)
+        assertNull(entry.audioUrl)
+        assertEquals(0, dictionaryCalls)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationIsNotPartialSuccess() {
+        failure = CancellationException()
+        runBlocking { remote.lookup("water", Language.ENGLISH, Language.KAZAKH) }
+    }
+}

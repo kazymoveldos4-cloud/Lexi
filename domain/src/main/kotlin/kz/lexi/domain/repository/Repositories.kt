@@ -14,16 +14,25 @@ interface AuthRepository {
     suspend fun signOut(userId: UUID): AppResult<Unit>
     suspend fun resetPassword(email: String): AppResult<Unit>
     suspend fun restoreSession(): AppResult<User?>
+    suspend fun confirmEmail(email: String, code: String): AppResult<User>
+    suspend fun resendCode(email: String): AppResult<Unit>
+    suspend fun finishRecovery(email: String, code: String, password: String): AppResult<Unit>
 }
 
 interface UserRepository {
+    suspend fun activeUser(): AppResult<User>
+    fun observeProfile(userId: UUID): Flow<AppResult<UserProfile>>
+    suspend fun fetchRemoteProfile(userId: UUID): AppResult<UserProfile>
     suspend fun profile(userId: UUID): AppResult<UserProfile>
     suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile>
 }
 
 enum class SaveOutcome { INSERTED, UPDATED, DUPLICATE }
 
+class WordObservationException(val error: AppError) : RuntimeException()
+
 interface WordRepository {
+    suspend fun fetchRemoteWord(userId: UUID, wordId: UUID): AppResult<Word>
     fun observeWords(userId: UUID, language: Language?, query: String): Flow<List<Word>>
     suspend fun word(userId: UUID, wordId: UUID): AppResult<Word>
     suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome>
@@ -51,6 +60,12 @@ data class ReviewWrite(
 )
 
 interface LearningRepository {
+    suspend fun newWords(userId: UUID, language: Language): AppResult<List<Word>>
+    suspend fun active(userId: UUID): AppResult<LearningSession?>
+    suspend fun completed(userId: UUID, language: Language? = null): AppResult<List<LearningSession>>
+    suspend fun fetchRemoteProgress(userId: UUID, wordId: UUID): AppResult<WordProgress>
+    suspend fun fetchRemoteSession(userId: UUID, sessionId: UUID): AppResult<LearningSession>
+    suspend fun fetchRemoteEvent(userId: UUID, eventId: UUID): AppResult<ReviewHistory>
     suspend fun due(userId: UUID, language: Language, at: Instant): AppResult<List<Word>>
     suspend fun progress(userId: UUID, wordId: UUID): AppResult<WordProgress?>
     suspend fun start(session: LearningSession): AppResult<LearningSession>
@@ -64,14 +79,31 @@ interface LearningRepository {
     suspend fun commitReview(write: ReviewWrite): AppResult<ReviewHistory>
 }
 
+class StatisticsObservationException(val error: AppError) : RuntimeException()
+
 interface StatisticsRepository {
+    fun vocabulary(userId: UUID, at: Instant, language: Language? = null): Flow<VocabularyStats>
+    fun sessionXp(userId: UUID, sessionId: UUID): Flow<Long>
+    fun goal(userId: UUID, day: LocalDate, zone: ZoneId): Flow<GoalProgress>
+
+    /** Seven calendar days ending on through (inclusive). */
+    suspend fun week(userId: UUID, through: LocalDate, zone: ZoneId): AppResult<List<DailyStats>> =
+        if (through < LocalDate.MIN.plusDays(6)) AppResult.Failure(ValidationError("day", ValidationError.Reason.OUT_OF_RANGE))
+        else period(userId, through.minusDays(6), through, zone)
+
     fun daily(userId: UUID, day: LocalDate, zone: ZoneId): Flow<DailyStats>
     fun totalXp(userId: UUID): Flow<Long>
     fun streak(userId: UUID, day: LocalDate, zone: ZoneId): Flow<Int>
     suspend fun period(userId: UUID, from: LocalDate, through: LocalDate, zone: ZoneId): AppResult<List<DailyStats>>
 }
 
+class SettingsObservationException(val error: AppError) : RuntimeException()
+
 interface SettingsRepository {
+    suspend fun settings(userId: UUID): AppResult<UserSettings>
+    suspend fun fetchRemoteSettings(userId: UUID): AppResult<UserSettings>
+    fun observeResult(userId: UUID): Flow<AppResult<UserSettings>>
+    suspend fun updateZone(userId: UUID, zoneId: ZoneId): AppResult<Unit>
     fun observe(userId: UUID): Flow<UserSettings>
     suspend fun updateGoal(userId: UUID, reviews: Int): AppResult<Unit>
     suspend fun updateReminder(userId: UUID, time: LocalTime?): AppResult<Unit>

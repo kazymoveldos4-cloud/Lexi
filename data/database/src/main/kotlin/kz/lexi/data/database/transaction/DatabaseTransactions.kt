@@ -117,7 +117,7 @@ class DatabaseTransactions(internal val db: LexiDatabase) {
         if (db.userSettingsDao().getSettings(owner) == null) db.userSettingsDao().insert(owner, settings)
     }
 
-    suspend fun saveWord(owner: UUID, row: WordEntity): AppResult<WordSave> {
+    suspend fun saveWord(owner: UUID, row: WordEntity, at: java.time.Instant = row.meta.updatedAt): AppResult<WordSave> {
         val words = db.wordDao()
         return atomic(onConstraint = {
             val duplicate = words.findDuplicate(owner, row)
@@ -130,10 +130,16 @@ class DatabaseTransactions(internal val db: LexiDatabase) {
             val previous = words.getWord(owner, row.id)
             if (previous == null) {
                 words.insert(owner, row)
+                db.wordProgressDao().insert(owner, WordProgressEntity(
+                    owner, row.id, 0, 0, 0, null, meta = row.meta,
+                ))
                 WordSave.INSERTED
             } else {
-                if (row.meta.updatedAt < previous.meta.updatedAt) reject(SyncError.CONFLICT)
-                val stamp = revision(previous.meta.updatedAt, row.meta.updatedAt) ?: reject(SyncError.CONFLICT)
+                if (previous.meta.syncStatus == SyncStatus.CONFLICT ||
+                    row.meta.updatedAt != previous.meta.updatedAt || row.meta.createdAt != previous.meta.createdAt
+                ) reject(SyncError.CONFLICT)
+                if (row.copy(meta = previous.meta) == previous) return@atomic WordSave.DUPLICATE
+                val stamp = revision(previous.meta.updatedAt, at) ?: reject(SyncError.CONFLICT)
                 val edit = row.copy(meta = row.meta.copy(updatedAt = stamp))
                 if (words.edit(owner, edit) != 1) reject(SyncError.CONFLICT)
                 WordSave.UPDATED

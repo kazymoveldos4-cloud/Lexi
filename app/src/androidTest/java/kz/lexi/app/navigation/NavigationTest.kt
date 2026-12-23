@@ -21,7 +21,14 @@ class NavigationTest {
 
     @Test fun onboardingAndAuthNeverExposeHome() {
         var root by mutableStateOf<Root>(Root.Startup)
-        ui.setContent { MaterialTheme { LexiHost(root, { root = Root.Auth }) } }
+        val form = androidx.compose.runtime.mutableStateOf(kz.lexi.feature.auth.AuthUiState())
+        ui.setContent {
+            MaterialTheme {
+                LexiHost(root, { root = Root.Auth }, form = form.value, send = {
+                    if (it is kz.lexi.feature.auth.AuthUiAction.Open) form.value = form.value.copy(step = it.step)
+                })
+            }
+        }
         text(R.string.next_step).performClick()
         ui.waitForIdle()
         tap(R.string.english)

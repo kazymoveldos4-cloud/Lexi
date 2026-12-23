@@ -33,6 +33,8 @@ class LocalStorage(
     suspend fun initialize(owner: UUID, user: User, profile: UserProfile, settings: UserSettings) =
         transactions.initializeAccount(owner, user.entity(), profile.entity(), settings.entity())
 
+    suspend fun account(owner: UUID) = guarded { db.userDao().getUser(owner)?.model().required() }
+
     suspend fun profile(owner: UUID) = guarded { profiles.getProfile(owner)?.model().required() }
     fun observeProfile(owner: UUID) = profiles.observeProfile(owner).map { it?.model() }.results()
     suspend fun settings(owner: UUID) = guarded { preferences.getSettings(owner)?.model().required() }
@@ -40,11 +42,12 @@ class LocalStorage(
 
     private suspend fun mutate(
         previous: suspend () -> Instant?,
+        requested: Instant? = null,
         write: suspend (Instant) -> Int,
     ): AppResult<Unit> = guarded(reading = false) {
         db.withTransaction {
             val old = previous() ?: return@withTransaction AppResult.Failure(NoResult)
-            val stamp = revision(old, clock.now()) ?: return@withTransaction AppResult.Failure(SyncError.CONFLICT)
+            val stamp = revision(old, requested ?: clock.now()) ?: return@withTransaction AppResult.Failure(SyncError.CONFLICT)
             affected(write(stamp))
         }
     }
@@ -55,12 +58,15 @@ class LocalStorage(
     }
 
     private suspend fun setting(owner: UUID, write: suspend (Instant) -> Int) =
-        mutate({ preferences.getSettings(owner)?.meta?.updatedAt }, write)
+        mutate({ preferences.getSettings(owner)?.meta?.updatedAt }, write = write)
 
     suspend fun updateGoal(owner: UUID, goal: Int): AppResult<Unit> {
         if (goal <= 0) return AppResult.Failure(ValidationError("dailyReviewGoal", ValidationError.Reason.OUT_OF_RANGE))
         return setting(owner) { preferences.updateGoal(owner, goal, it) }
     }
+
+    suspend fun updateZone(owner: UUID, zone: ZoneId) =
+        setting(owner) { preferences.updateZone(owner, zone, it) }
 
     suspend fun updateReminder(owner: UUID, time: LocalTime?) =
         setting(owner) { preferences.updateReminder(owner, time, it) }
@@ -73,8 +79,8 @@ class LocalStorage(
 
     suspend fun word(owner: UUID, id: UUID) = guarded { db.wordDao().getWord(owner, id)?.model().required() }
 
-    suspend fun softDelete(owner: UUID, id: UUID) =
-        mutate({ db.wordDao().getWord(owner, id)?.meta?.updatedAt }) { db.wordDao().softDelete(owner, id, it) }
+    suspend fun softDelete(owner: UUID, id: UUID, at: Instant = clock.now()) =
+        mutate({ db.wordDao().getWord(owner, id)?.meta?.updatedAt }, at) { db.wordDao().softDelete(owner, id, it) }
 
     suspend fun due(owner: UUID, language: Language, at: Instant) = guarded {
         AppResult.Success(db.wordProgressDao().due(owner, language, at).map { it.model() })
@@ -90,14 +96,34 @@ class LocalStorage(
     fun observeProgress(owner: UUID, id: UUID) =
         db.wordProgressDao().observeProgress(owner, id).map { it?.model() }.results()
 
+    suspend fun newWords(owner: UUID, language: Language) = guarded {
+        AppResult.Success(db.wordProgressDao().newWords(owner, language).map { it.model() })
+    }
+
+    suspend fun active(owner: UUID) = guarded {
+        AppResult.Success(sessions.activeSessions(owner, null).firstOrNull()?.model())
+    }
+
+    suspend fun completed(owner: UUID, language: Language?) = guarded {
+        AppResult.Success(sessions.history(owner, language).map { it.model() })
+    }
+
     suspend fun start(owner: UUID, session: LearningSession): AppResult<LearningSession> = guarded(false) {
         when {
             owner != session.userId -> AppResult.Failure(AuthenticationError.FORBIDDEN)
             session.endedAt != null || session.meta.deletedAt != null ||
                 session.meta.syncStatus != SyncStatus.PENDING -> AppResult.Failure(SyncError.REJECTED)
-            else -> {
-                sessions.insert(owner, session.entity())
-                AppResult.Success(session)
+            else -> db.withTransaction {
+                val open = sessions.activeSessions(owner, null).firstOrNull()
+                when {
+                    open == null -> {
+                        sessions.insert(owner, session.entity())
+                        AppResult.Success(session)
+                    }
+                    open.language != session.language || open.meta.syncStatus == SyncStatus.CONFLICT ->
+                        AppResult.Failure(SyncError.CONFLICT)
+                    else -> AppResult.Success(open.model())
+                }
             }
         }
     }
@@ -124,6 +150,9 @@ class LocalStorage(
 
 class LocalStatistics internal constructor(db: LexiDatabase) {
     private val dao = db.statisticsDao()
+
+    fun vocabulary(owner: UUID, language: Language?, at: Instant) =
+        dao.vocabulary(owner, language, at).results()
 
     fun totalXp(owner: UUID) = dao.totalXp(owner).results()
     fun sessionXp(owner: UUID, id: UUID) = dao.observeSessionXp(owner, id).results()
