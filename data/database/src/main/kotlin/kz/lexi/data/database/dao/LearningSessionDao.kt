@@ -51,6 +51,8 @@ abstract class LearningSessionDao {
         UPDATE learning_sessions SET ended_at = :at, updated_at = :revision, sync_status = 'PENDING'
         WHERE user_id = :userId AND deleted_at IS NULL AND id = :sessionId AND ended_at IS NULL
           AND started_at <= :at AND updated_at < :revision AND sync_status != 'CONFLICT'
+          AND NOT EXISTS (SELECT 1 FROM review_history WHERE user_id = :userId
+              AND session_id = :sessionId AND deleted_at IS NULL AND reviewed_at > :at)
         """
     )
     protected abstract suspend fun closeOnce(userId: UUID, sessionId: UUID, at: Instant, revision: Instant): Int

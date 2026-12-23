@@ -6,7 +6,7 @@ import java.time.ZoneId
 
 data class ReviewTotals(val reviewCount: Long, val earnedXp: Long)
 
-data class ReviewActivity(val reviewedAt: Instant, val earnedXp: Int)
+data class ReviewActivity(val reviewedAt: Instant, val earnedXp: Int, val rating: kz.lexi.core.model.ReviewRating)
 
 data class ReviewWindow(val startInclusive: Instant, val endExclusive: Instant) {
     init {

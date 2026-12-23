@@ -96,14 +96,34 @@ class LocalStorage(
     fun observeProgress(owner: UUID, id: UUID) =
         db.wordProgressDao().observeProgress(owner, id).map { it?.model() }.results()
 
+    suspend fun newWords(owner: UUID, language: Language) = guarded {
+        AppResult.Success(db.wordProgressDao().newWords(owner, language).map { it.model() })
+    }
+
+    suspend fun active(owner: UUID) = guarded {
+        AppResult.Success(sessions.activeSessions(owner, null).firstOrNull()?.model())
+    }
+
+    suspend fun completed(owner: UUID, language: Language?) = guarded {
+        AppResult.Success(sessions.history(owner, language).map { it.model() })
+    }
+
     suspend fun start(owner: UUID, session: LearningSession): AppResult<LearningSession> = guarded(false) {
         when {
             owner != session.userId -> AppResult.Failure(AuthenticationError.FORBIDDEN)
             session.endedAt != null || session.meta.deletedAt != null ||
                 session.meta.syncStatus != SyncStatus.PENDING -> AppResult.Failure(SyncError.REJECTED)
-            else -> {
-                sessions.insert(owner, session.entity())
-                AppResult.Success(session)
+            else -> db.withTransaction {
+                val open = sessions.activeSessions(owner, null).firstOrNull()
+                when {
+                    open == null -> {
+                        sessions.insert(owner, session.entity())
+                        AppResult.Success(session)
+                    }
+                    open.language != session.language || open.meta.syncStatus == SyncStatus.CONFLICT ->
+                        AppResult.Failure(SyncError.CONFLICT)
+                    else -> AppResult.Success(open.model())
+                }
             }
         }
     }
@@ -130,6 +150,9 @@ class LocalStorage(
 
 class LocalStatistics internal constructor(db: LexiDatabase) {
     private val dao = db.statisticsDao()
+
+    fun vocabulary(owner: UUID, language: Language?, at: Instant) =
+        dao.vocabulary(owner, language, at).results()
 
     fun totalXp(owner: UUID) = dao.totalXp(owner).results()
     fun sessionXp(owner: UUID, id: UUID) = dao.observeSessionXp(owner, id).results()
