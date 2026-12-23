@@ -43,6 +43,8 @@ internal data class ReviewSubmission(
 class RepositoryScope(private val sessions: SessionManager) {
     private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
 
+    internal fun activeKey() = sessions.active.value?.let { AccountKey(it.user.id, it.epoch) }
+
     internal suspend fun capture(owner: UUID): AccountKey? {
         val account = sessions.active.value ?: return null
         if (account.user.id != owner) return null

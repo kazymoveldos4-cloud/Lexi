@@ -20,6 +20,9 @@ interface AuthRepository {
 }
 
 interface UserRepository {
+    suspend fun activeUser(): AppResult<User>
+    fun observeProfile(userId: UUID): Flow<AppResult<UserProfile>>
+    suspend fun fetchRemoteProfile(userId: UUID): AppResult<UserProfile>
     suspend fun profile(userId: UUID): AppResult<UserProfile>
     suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile>
 }
@@ -74,7 +77,13 @@ interface StatisticsRepository {
     suspend fun period(userId: UUID, from: LocalDate, through: LocalDate, zone: ZoneId): AppResult<List<DailyStats>>
 }
 
+class SettingsObservationException(val error: AppError) : RuntimeException()
+
 interface SettingsRepository {
+    suspend fun settings(userId: UUID): AppResult<UserSettings>
+    suspend fun fetchRemoteSettings(userId: UUID): AppResult<UserSettings>
+    fun observeResult(userId: UUID): Flow<AppResult<UserSettings>>
+    suspend fun updateZone(userId: UUID, zoneId: ZoneId): AppResult<Unit>
     fun observe(userId: UUID): Flow<UserSettings>
     suspend fun updateGoal(userId: UUID, reviews: Int): AppResult<Unit>
     suspend fun updateReminder(userId: UUID, time: LocalTime?): AppResult<Unit>

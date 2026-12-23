@@ -35,6 +35,8 @@ class LocalGraphTest {
 
     @Test fun applicationGraphSharesBindingsWithoutReadingProductionRows() {
         val graph = EntryPointAccessors.fromApplication(context, DebugGraph::class.java)
+        assertSame(graph.userRepository(), graph.userRepository())
+        assertSame(graph.settingsRepository(), graph.settingsRepository())
         assertSame(graph.database(), graph.database())
         assertSame(graph.transactions(), graph.transactions())
         assertSame(graph.storage(), graph.storage())
@@ -61,6 +63,17 @@ class LocalGraphTest {
     }
 
     private fun <T> AppResult<T>.value(): T = (this as AppResult.Success).value
+
+    @Test fun zoneEditRejectsEarlierAckAndPreservesProfile() = isolated { local, _ ->
+        val saved = local.settings(a).value()
+        val target = ZoneId.of("Asia/Almaty")
+        assertEquals(AppResult.Success(Unit), local.updateZone(a, target))
+        assertEquals(AppResult.Failure(SyncError.CONFLICT),
+            local.sync.acknowledge(a, RecordKind.USER_SETTINGS, a, saved.meta.updatedAt, false))
+        assertEquals(saved.copy(zoneId = target, meta = meta.copy(updatedAt = at.plusNanos(1))), local.settings(a).value())
+        assertEquals(zone, local.settings(b).value().zoneId)
+        assertEquals("Test", local.profile(a).value().displayName)
+    }
 
     @Test fun settingsAreIsolatedWithFixedClock() = isolated { local, _ ->
         assertEquals(AppResult.Success(Unit), local.updateGoal(a, 20))

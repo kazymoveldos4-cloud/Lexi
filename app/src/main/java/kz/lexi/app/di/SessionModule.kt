@@ -15,6 +15,10 @@ import kz.lexi.data.network.auth.*
 import kz.lexi.data.network.remote.*
 import kz.lexi.data.network.client.SupabaseTransport
 import kz.lexi.data.network.error.NetworkExecutor
+import kz.lexi.data.repository.OfflineUserRepository
+import kz.lexi.data.repository.OfflineSettingsRepository
+import kz.lexi.domain.repository.UserRepository
+import kz.lexi.domain.repository.SettingsRepository
 import kz.lexi.data.repository.RepositoryScope
 import kz.lexi.data.repository.auth.*
 import kz.lexi.domain.repository.AuthRepository
@@ -23,6 +27,14 @@ import kz.lexi.domain.repository.AuthRepository
 @InstallIn(SingletonComponent::class)
 object SessionModule {
     @Provides @Singleton fun repositoryScope(manager: SessionManager) = RepositoryScope(manager)
+
+    @Provides @Singleton
+    fun users(scope: RepositoryScope, local: LocalStorage, remote: UserRemoteSource): UserRepository =
+        OfflineUserRepository(scope, local, remote)
+
+    @Provides @Singleton
+    fun settings(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource): SettingsRepository =
+        OfflineSettingsRepository(scope, local, remote)
 
     @Provides @Singleton fun remote(transport: SupabaseTransport, executor: NetworkExecutor, json: Json, clock: ClockProvider): AuthRemote =
         SupabaseAuth(transport.auth, executor, json, clock)

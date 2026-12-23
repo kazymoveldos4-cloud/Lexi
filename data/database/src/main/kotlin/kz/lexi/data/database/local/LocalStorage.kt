@@ -64,6 +64,9 @@ class LocalStorage(
         return setting(owner) { preferences.updateGoal(owner, goal, it) }
     }
 
+    suspend fun updateZone(owner: UUID, zone: ZoneId) =
+        setting(owner) { preferences.updateZone(owner, zone, it) }
+
     suspend fun updateReminder(owner: UUID, time: LocalTime?) =
         setting(owner) { preferences.updateReminder(owner, time, it) }
 
