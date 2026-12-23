@@ -37,6 +37,14 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     var calls = 0
     var cancelled = false
     var finishes = 0
+    var gate: CompletableDeferred<Unit>? = null
+    val waiting = mutableSetOf<String>()
+    private suspend fun pause(operation: String) {
+        gate?.let {
+            waiting += operation
+            it.await()
+        }
+    }
     var duplicate = false
     val entry = DictionaryEntry("water", en, Language.KAZAKH, "су", null, null, null)
 
@@ -54,6 +62,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override suspend fun word(userId: UUID, wordId: UUID): AppResult<Word> =
         cards.value.find { it.id == wordId }?.let { AppResult.Success(it) } ?: AppResult.Failure(NoResult)
     override suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome> {
+        pause("word")
         if (duplicate) return AppResult.Success(SaveOutcome.DUPLICATE)
         val update = cards.value.any { it.id == word.id }
         cards.value = cards.value.filterNot { it.id == word.id } + word
@@ -90,7 +99,10 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override fun vocabulary(userId: UUID, at: Instant, language: Language?) =
         cards.map { VocabularyStats(it.size.toLong(), 0, 0, it.size.toLong(), 0.0) }
     override fun sessionXp(userId: UUID, sessionId: UUID) = xp
-    override fun totalXp(userId: UUID) = xp
+    override fun totalXp(userId: UUID) = flow {
+        pause("stats")
+        emitAll(xp)
+    }
     override fun goal(userId: UUID, day: LocalDate, zone: ZoneId) = error("unused")
     override fun streak(userId: UUID, day: LocalDate, zone: ZoneId) = daily(userId, day, zone).map { it.streakDays }
     override fun daily(userId: UUID, day: LocalDate, zone: ZoneId) =
@@ -101,8 +113,10 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override suspend fun activeUser() = AppResult.Success(User(owner, meta))
     override fun observeProfile(userId: UUID) = person.map { AppResult.Success(it) }
     override suspend fun profile(userId: UUID) = AppResult.Success(person.value)
-    override suspend fun updateProfile(userId: UUID, displayName: String) =
-        AppResult.Success(person.value.copy(displayName = displayName).also { person.value = it })
+    override suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile> {
+        pause("profile")
+        return AppResult.Success(person.value.copy(displayName = displayName).also { person.value = it })
+    }
     override fun observe(userId: UUID) = prefs
     override fun observeResult(userId: UUID) = prefs.map { AppResult.Success(it) }
     override suspend fun settings(userId: UUID) = AppResult.Success(prefs.value)
@@ -383,5 +397,43 @@ class ProtectedViewModelTest {
         list.onAction(DictionaryUiAction.Add("apple", "алма", db.en))
         flush()
         assertEquals(1, db.cards.value.size)
+    }
+
+    @Test fun logoutCancelsProtectedWork() = invalidateDuringWork(AuthState.LoggedOut)
+
+    @Test fun switchCancelsProtectedWork() =
+        invalidateDuringWork(AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()))
+
+    private fun invalidateDuringWork(next: AuthState) {
+        val gate = CompletableDeferred<Unit>()
+        db.gate = gate
+        val profile = ProfileViewModel(session, db) {}
+        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        val stats = StatisticsViewModel(session, db, db, db, clock)
+        val search = search()
+        val learning = lesson()
+        flush()
+        search.query("old")
+        list.onAction(DictionaryUiAction.Add("apple", "алма", db.en))
+        profile.onAction(ProfileUiAction.Rename("Айша"))
+        learning.onAction(LearningUiAction.Reveal)
+        learning.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        assertEquals(setOf("word", "profile", "stats"), db.waiting)
+        assertEquals(1, db.attempts.size)
+        source.value = next
+        flush()
+        db.xp.value = 99
+        gate.complete(Unit)
+        tick(20)
+        assertTrue(db.cancelled)
+        assertEquals(listOf(db.card), db.cards.value)
+        assertEquals("Аян", db.person.value.displayName)
+        assertTrue(db.events.isEmpty())
+        assertNull(learning.state.value.currentWord)
+        assertNull(profile.state.value.profile)
+        assertEquals(LoadState.Idle, list.state.value.savedWords)
+        assertEquals(LoadState.Idle, search.state.value.results)
+        assertEquals(StatisticsUiState(), stats.state.value)
     }
 }

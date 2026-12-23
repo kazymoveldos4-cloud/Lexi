@@ -1,0 +1,133 @@
+package kz.lexi.app.di
+
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.EntryPointAccessors
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonPrimitive
+import kz.lexi.core.common.*
+import kz.lexi.core.model.*
+import kz.lexi.data.database.LexiDatabase
+import kz.lexi.data.network.auth.*
+import kz.lexi.data.network.api.dictionary.DictionaryApi
+import kz.lexi.data.network.api.translation.TranslationApi
+import kz.lexi.data.network.datasource.*
+import kz.lexi.data.network.dto.dictionary.EntryDto
+import kz.lexi.data.network.dto.translation.*
+import kz.lexi.data.repository.auth.*
+import kz.lexi.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+import retrofit2.Response
+
+class RepositoryIntegrationTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+    private val name = "lexi-test-${UUID.randomUUID()}"
+    private val owner = UUID.randomUUID()
+    private val at = Instant.parse("2026-03-29T12:00:00Z")
+    private val clock = ClockProvider { at }
+    private val en = Language.ENGLISH
+    private val vault = AndroidSessionVault(context, name, name)
+    private val graph = EntryPointAccessors.fromApplication(context, DebugGraph::class.java)
+
+    private var offline = false
+    private val remote = object : AuthRemote {
+        override suspend fun login(email: String, password: String) =
+            AppResult.Success(Tokens("test-access", "test-refresh", at.epochSecond + 3600, owner))
+        override suspend fun current(access: String): AppResult<UUID> =
+            if (offline) AppResult.Failure(NetworkError.Offline) else AppResult.Success(owner)
+        override suspend fun logout(access: String) = AppResult.Success(Unit)
+        override suspend fun refresh(token: String) = error("unexpected refresh")
+        override suspend fun signup(email: String, password: String) = error("unexpected signup")
+        override suspend fun verify(email: String, code: String, recovery: Boolean) = error("unexpected verify")
+        override suspend fun recover(email: String) = error("unexpected recovery")
+        override suspend fun resend(email: String) = error("unexpected resend")
+        override suspend fun change(access: String, password: String) = error("unexpected change")
+    }
+    private val lookup = NetworkModule.lookup(
+        TranslationSource(object : TranslationApi {
+            override suspend fun translate(query: String, pair: String) =
+                Response.success(TranslationDto(JsonPrimitive(200), TextDto("Су")))
+        }, graph.networkExecutor()),
+        EnglishSource(object : DictionaryApi {
+            override suspend fun entries(word: String) = Response.success(emptyList<EntryDto>())
+        }, graph.networkExecutor()),
+    )
+
+    private inner class Store : AutoCloseable {
+        val db = Room.databaseBuilder(context, LexiDatabase::class.java, name).build()
+        val tx = DatabaseModule.transactions(db)
+        val local = DatabaseModule.storage(db, tx, clock)
+        val manager = SessionManager(remote, vault, RoomAccounts(local, clock), clock, AndroidBootClock(context))
+        val scope = SessionModule.repositoryScope(manager)
+        val auth = SessionModule.auth(remote, manager)
+        val users = SessionModule.users(scope, local, graph.userRemoteSource())
+        val settings = SessionModule.settings(scope, local, graph.settingsRemoteSource())
+        val dictionary = SessionModule.dictionary(scope, lookup)
+        val words = SessionModule.words(scope, local, DatabaseModule.writes(tx), graph.wordRemoteSource(), clock)
+        val learning = SessionModule.learning(scope, local, DatabaseModule.writes(tx),
+            graph.progressRemoteSource(), graph.sessionRemoteSource(), graph.reviewRemoteSource())
+        val stats = SessionModule.statistics(scope, local)
+        val start = StartLearningSessionUseCase(learning, clock, IdGenerator.RANDOM)
+        override fun close() = db.close()
+    }
+
+    private fun <T> AppResult<T>.ok(): T = when (this) {
+        is AppResult.Success -> value
+        is AppResult.Failure -> error("Unexpected failure: ${error::class.simpleName}")
+    }
+
+    @Test fun offlineReopenReviewAndDelete() = runBlocking(Dispatchers.IO) {
+        try {
+            withTimeout(45_000) {
+                val word = Store().use {
+                    it.auth.signIn("local@example.invalid", "test-only-value").ok()
+                    it.users.profile(owner).ok()
+                    it.settings.updateGoal(owner, 4).ok()
+                    val entry = SearchDictionaryUseCase(it.dictionary)("water", en).ok().first()
+                    assertEquals("Су", entry.translation)
+                    val card = Word(UUID.randomUUID(), owner, en, entry.text, "Су", RecordMeta(at, at))
+                    SaveWordUseCase(it.words, clock)(owner, card).ok()
+                    assertEquals(0, it.learning.progress(owner, card.id).ok()!!.masteryPercent)
+                    card
+                }
+                offline = true
+                val id = Store().use {
+                    it.auth.restoreSession().ok()
+                    assertTrue(it.manager.active.value!!.offline)
+                    assertEquals(4, it.settings.settings(owner).ok().dailyReviewGoal)
+                    SaveWordUseCase(it.words, clock)(owner, word.copy(translation = "суық су")).ok()
+                    it.start(owner, en).ok().id
+                }
+                Store().use {
+                    it.auth.restoreSession().ok()
+                    assertEquals("суық су", it.words.word(owner, word.id).ok().translation)
+                    assertEquals(id, it.start(owner, en).ok().id)
+                    val submit = SubmitReviewUseCase(it.words, it.learning, clock, IdGenerator.RANDOM)
+                    for (rating in ReviewRating.entries) {
+                        val event = UUID.randomUUID()
+                        val first = submit(owner, id, word.id, rating, event).ok()
+                        assertEquals(first, submit(owner, id, word.id, rating, event).ok())
+                    }
+                    FinishLearningSessionUseCase(it.learning, clock)(owner, id).ok()
+                    assertTrue(submit(owner, id, word.id, ReviewRating.GOOD, UUID.randomUUID()) is AppResult.Failure)
+                    assertEquals(30L, it.stats.sessionXp(owner, id).first())
+                    it.words.softDelete(owner, word.id, at).ok()
+                    assertTrue(it.learning.due(owner, en, at.plusSeconds(8640000)).ok().isEmpty())
+                    assertEquals(4, it.learning.history(owner, id).ok().size)
+                    assertEquals(30L, it.stats.totalXp(owner).first())
+                    it.auth.signOut(owner).ok()
+                    assertNull(vault.read())
+                    it.local.settings(owner).ok()
+                }
+                Unit
+            }
+        } finally {
+            vault.clear()
+            context.deleteDatabase(name)
+        }
+    }
+}
