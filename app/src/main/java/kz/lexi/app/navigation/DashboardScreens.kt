@@ -1,6 +1,8 @@
 package kz.lexi.app.navigation
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -55,51 +57,33 @@ internal fun HomeScreen(vm: HomeViewModel, search: () -> Unit, learn: (Language)
 }
 
 @Composable
-internal fun LessonScreen(vm: LearningViewModel, finish: (UUID) -> Unit) {
+internal fun LessonScreen(vm: LearningViewModel, finish: (UUID) -> Unit, home: () -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(state.completed) { state.completed?.let(finish) }
-    Page(R.string.learning) {
-        if (state.busy) CircularProgressIndicator()
-        if (state.empty) Text(stringResource(R.string.no_cards))
-        state.session?.let { Text(stringResource(labels.getValue(it.language))) }
-        state.currentWord?.let { word ->
-            Text(stringResource(R.string.card_number, state.position, state.total, state.earnedXp ?: 0L))
-            Text(word.text, style = MaterialTheme.typography.headlineMedium)
-            state.progress?.let { Text(stringResource(R.string.review_progress, it.masteryPercent)) }
-            if (state.revealed) Text(word.translation)
-            if (!state.busy && state.pending == null && state.error == null) {
-                Action(if (state.revealed) R.string.hide_answer else R.string.show_answer) {
-                    vm.onAction(LearningUiAction.Reveal)
-                }
-                if (state.revealed) ReviewRating.entries.forEach { rating ->
-                    Action(when (rating) {
-                        ReviewRating.AGAIN -> R.string.again
-                        ReviewRating.HARD -> R.string.hard
-                        ReviewRating.GOOD -> R.string.good
-                        ReviewRating.EASY -> R.string.easy
-                    }) { vm.onAction(LearningUiAction.Rate(rating)) }
-                }
-            }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val exit = {
+        if (!state.busy && state.completed == null) {
+            if (state.session == null) home() else confirm = true
         }
-        if (state.pending != null && !state.busy) Action(R.string.try_again) { vm.onAction(LearningUiAction.RetryPending) }
-        if (state.pending == null) Failure(state.error) { vm.onAction(LearningUiAction.Retry) }
-        else Failure(state.error)
-        if (!state.busy && state.pending == null && state.session != null && state.completed == null)
-            Action(R.string.finish) { vm.onAction(LearningUiAction.Finish) }
     }
+    BackHandler(onBack = exit)
+    LearningContent(state, state.error?.let { stringResource(it.messageRes()) }, exit, vm::onAction)
+    if (confirm) ExitLessonDialog({ confirm = false }, home)
 }
 
 @Composable
-internal fun ResultScreen(vm: LearningResultViewModel, home: () -> Unit, next: (Language) -> Unit) {
+internal fun ExitLessonDialog(cancel: () -> Unit, leave: () -> Unit) {
+    AlertDialog(onDismissRequest = cancel, title = { Text("Сабақтан шығасыз ба?") },
+        text = { Text("Жауаптарыңыз сақталады. Сабақты кейін жалғастыра аласыз.") },
+        confirmButton = { TextButton(onClick = leave) { Text("Шығу") } },
+        dismissButton = { TextButton(onClick = cancel) { Text("Жалғастыру") } })
+}
+
+@Composable
+internal fun ResultScreen(vm: LearningResultViewModel, home: () -> Unit) {
     val state by vm.state.collectUiState()
-    Page(R.string.result) {
-        Loaded(state.result, vm::retry) { summary ->
-            Text(stringResource(R.string.lesson_score, summary.count, summary.correct, summary.xp, summary.duration.seconds))
-            if (summary.progress.isNotEmpty()) Text(stringResource(R.string.review_progress,
-                summary.progress.map { it.masteryPercent }.average().toInt()))
-            Action(R.string.next_lesson) { next(summary.lesson.language) }
-        }
-        Action(R.string.to_home, home)
+    Loaded(state.result, vm::retry) { summary ->
+        LearningReward(summary.count, summary.xp, summary.dailyPercent, home)
     }
 }
 

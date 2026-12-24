@@ -230,7 +230,9 @@ internal fun LexiHost(
                                     if (models == null) lesson(language, finish)
                                     else LessonScreen(viewModel { LearningViewModel(checkNotNull(account),
                                         createSavedStateHandle(), language, models.learning, models.words,
-                                        models.statistics, models.clock, models.ids) }, finish)
+                                        models.statistics, models.clock, models.ids) }, finish) {
+                                        if (nav.active(source)) nav.popBackStack<Home>(inclusive = false)
+                                    }
                                 }
                             }
                             composable<LearningResult> { source ->
@@ -239,11 +241,6 @@ internal fun LexiHost(
                                     LearningResultViewModel(checkNotNull(account), createSavedStateHandle(), models)
                                 }, home = {
                                     if (nav.active(source)) nav.popBackStack<Home>(inclusive = false)
-                                }, next = { lang ->
-                                    if (nav.active(source)) nav.navigate(Learning(lang.code)) {
-                                        popUpTo<Home> { inclusive = false }
-                                        launchSingleTop = true
-                                    }
                                 })
                                 else Placeholder(if (id == null) R.string.invalid_link else R.string.result) {
                                     Action(R.string.to_home) {

@@ -29,6 +29,7 @@ data class LearningUiState(
     val session: LearningSession? = null,
     val currentWord: Word? = null,
     val progress: WordProgress? = null,
+    val intervals: Map<ReviewRating, java.time.Duration> = emptyMap(),
     val earnedXp: Long? = null,
     val pending: PendingAnswer? = null,
     val error: AppError? = null,

@@ -16,7 +16,7 @@ import kz.lexi.feature.learning.*
 internal class LearningViewModel(
     session: ScreenSession, private val handle: SavedStateHandle, private val language: Language,
     private val learning: LearningRepository, private val words: WordRepository,
-    private val stats: StatisticsRepository, clock: ClockProvider, ids: IdGenerator,
+    private val stats: StatisticsRepository, private val clock: ClockProvider, ids: IdGenerator,
 ) : AccountViewModel<LearningUiState>(session, LearningUiState()) {
     private val due = GetDueWordsUseCase(learning, clock)
     private val start = StartLearningSessionUseCase(learning, clock, ids)
@@ -48,7 +48,7 @@ internal class LearningViewModel(
                 if (!old.revealed || old.pending != null || old.error != null) return
                 perform {
                     val pending = PendingAnswer(submit.newEventId(), active.id, word.id, owner, action.rating)
-                    handle["attempt"] = listOf(owner, active.id, word.id, pending.eventId, action.rating.name).joinToString("|")
+                    handle["attempt"] = listOf(owner, active.id, word.id, pending.eventId, action.rating.name, session.key.epoch).joinToString("|")
                     change { it.copy(pending = pending) }
                     answer(pending)
                 }
@@ -80,7 +80,10 @@ internal class LearningViewModel(
         queue.clear()
         queue.addAll(cards.map { it.id })
         val attempt = handle.get<String>("attempt")?.split('|')
-        val pending = attempt?.takeIf { it.size == 5 && it[0] == owner.toString() && it[1] == lesson.id.toString() }
+        val pending = attempt?.takeIf {
+            it.size == 6 && it[0] == owner.toString() && it[1] == lesson.id.toString() &&
+                it[5] == session.key.epoch.toString()
+        }
             ?.let { parts ->
                 val word = validId(parts[2]) ?: return@let null
                 val event = validId(parts[3]) ?: return@let null
@@ -123,7 +126,13 @@ internal class LearningViewModel(
             val word = row.get()
             if (word.userId != owner || word.id != id || word.meta.deletedAt != null) throw ActionFailure(NoResult)
             val progress = learning.progress(owner, id).get()
-            change { it.copy(currentWord = word, position = it.position + 1, progress = progress, earnedXp = xp) }
+            val at = clock.now()
+            val current = progress ?: WordProgress(owner, id, 0, 0, 0, null, RecordMeta(at, at))
+            val intervals = if (current.acceptsReviewAt(at) && current.meta.deletedAt == null)
+                ReviewRating.entries.associateWith { rating ->
+                    checkNotNull(SpacedRepetition.calculate(current, rating, at).progress.interval)
+                } else emptyMap()
+            change { it.copy(currentWord = word, intervals = intervals, position = it.position + 1, progress = progress, earnedXp = xp) }
             return
         }
         change { it.copy(earnedXp = xp) }
@@ -140,16 +149,16 @@ internal class LearningViewModel(
 
 internal data class LessonSummary(
     val lesson: LearningSession, val count: Int, val correct: Int, val xp: Long, val duration: Duration,
-    val progress: List<WordProgress>,
+    val progress: List<WordProgress>, val dailyPercent: Int,
 )
 internal data class ResultState(val result: LoadState<LessonSummary> = LoadState.Loading(null)) : UiState
 
 internal class LearningResultViewModel(
     session: ScreenSession, private val id: UUID?, private val learning: LearningRepository,
-    private val stats: StatisticsRepository,
+    private val stats: StatisticsRepository, private val settings: SettingsRepository, private val clock: ClockProvider,
 ) : AccountViewModel<ResultState>(session, ResultState()) {
     constructor(session: ScreenSession, handle: SavedStateHandle, models: ScreenModels) :
-        this(session, validId(handle.toRoute<LearningResult>().sessionId), models.learning, models.statistics)
+        this(session, validId(handle.toRoute<LearningResult>().sessionId), models.learning, models.statistics, models.settings, models.clock)
     init { retry() }
     fun retry() {
         change { ResultState() }
@@ -160,9 +169,13 @@ internal class LearningResultViewModel(
             if (lesson.userId != owner || lesson.id != key) throw ActionFailure(NoResult)
             val history = learning.history(owner, key).get()
             val xp = stats.sessionXp(owner, key).first()
+            val prefs = ObserveSettingsUseCase(settings)(owner).first()
+            val day = clock.now().atZone(prefs.zoneId).toLocalDate()
+            val daily = ObserveDailyStatsUseCase(stats)(owner, day, prefs.zoneId).first()
+            val percent = (100L * daily.reviewCount / prefs.dailyReviewGoal.coerceAtLeast(1)).coerceIn(0L, 100L).toInt()
             val progress = history.map { it.wordId }.distinct().mapNotNull { learning.progress(owner, it).get() }
             change { ResultState(LoadState.Success(LessonSummary(lesson, history.size, history.count { it.rating.isCorrect },
-                xp, Duration.between(lesson.startedAt, end), progress))) }
+                xp, Duration.between(lesson.startedAt, end), progress, percent))) }
         }
     }
 }

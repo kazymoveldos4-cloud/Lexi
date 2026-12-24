@@ -80,7 +80,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override suspend fun active(userId: UUID) = AppResult.Success(lesson?.takeIf { it.endedAt == null })
     override suspend fun completed(userId: UUID, language: Language?) =
         AppResult.Success(listOfNotNull(lesson?.takeIf { it.endedAt != null }))
-    override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress)
+    override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress?.takeIf { it.wordId == wordId })
     override suspend fun start(session: LearningSession) = AppResult.Success(session.also { lesson = it })
     override suspend fun session(userId: UUID, sessionId: UUID) = AppResult.Success(checkNotNull(lesson))
     override suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): AppResult<LearningSession> {
@@ -315,6 +315,52 @@ class ProtectedViewModelTest {
         assertEquals(LoadState.Empty, vm.state.value.word)
     }
 
+    @Test fun successfulAnswerAdvancesToUnrevealedNextCard() {
+        val second = db.card.copy(id = UUID.randomUUID(), text = "second")
+        db.cards.value = listOf(db.card, second)
+        val vm = lesson()
+        flush()
+        assertEquals(2, vm.state.value.total)
+        vm.onAction(LearningUiAction.Reveal)
+        vm.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        assertEquals(db.card, vm.state.value.currentWord)
+        tick(11)
+        assertEquals(second, vm.state.value.currentWord)
+        assertFalse(vm.state.value.revealed)
+        assertEquals(2, vm.state.value.position)
+        assertEquals(0, db.finishes)
+    }
+
+    @Test fun emptyQueueDoesNotCreateSession() {
+        db.cards.value = emptyList()
+        val vm = lesson()
+        flush()
+        assertTrue(vm.state.value.empty)
+        assertNull(db.lesson)
+    }
+
+    @Test fun allRatingsUseDomainPreviewAndPersistOnce() {
+        for ((rating, award) in listOf(ReviewRating.AGAIN to 0, ReviewRating.HARD to 5,
+            ReviewRating.GOOD to 10, ReviewRating.EASY to 15)) {
+            val vm = lesson()
+            flush()
+            val before = vm.state.value
+            assertFalse(before.revealed)
+            vm.onAction(LearningUiAction.Rate(rating))
+            assertFalse(vm.state.value.busy)
+            vm.onAction(LearningUiAction.Reveal)
+            assertTrue(vm.state.value.revealed)
+            repeat(3) { vm.onAction(LearningUiAction.Rate(rating)) }
+            tick(11)
+            assertEquals(award, db.events.last().earnedXp)
+            assertEquals(before.intervals[rating], db.progress!!.interval)
+            assertNotNull(vm.state.value.completed)
+            now = now.plus(Duration.ofDays(366))
+        }
+        assertEquals(4, db.events.size)
+    }
+
     @Test fun rapidAnswerAndRetryKeepOneEventAndOneFinish() {
         val vm = lesson()
         flush()
@@ -339,13 +385,35 @@ class ProtectedViewModelTest {
         assertEquals(1, db.events.size)
         assertEquals(1, db.finishes)
         assertEquals(db.lesson!!.id, vm.state.value.completed)
-        val result = LearningResultViewModel(session, db.lesson!!.id, db, db)
+        val result = LearningResultViewModel(session, db.lesson!!.id, db, db, db, clock)
         flush()
         val data = (result.state.value.result as LoadState.Success).data
         assertEquals(10L, data.xp)
         assertEquals(1, data.correct)
+        assertEquals(20, data.dailyPercent)
+        result.retry()
+        flush()
+        assertEquals(1, db.events.size)
         assertEquals(75L, data.duration.seconds)
         assertEquals(1, db.finishes)
+    }
+
+    @Test fun sameOwnerNewEpochCannotReplayAnEarlierPendingAnswer() {
+        val handle = SavedStateHandle()
+        val first = lesson(handle)
+        flush()
+        first.onAction(LearningUiAction.Reveal)
+        first.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        assertNotNull(first.state.value.pending)
+        val fresh = account.copy(epoch = UUID.randomUUID())
+        source.value = fresh
+        flush()
+        val next = LearningViewModel(ScreenSession(fresh, source), handle, db.en, db, db, db, clock, IdGenerator.RANDOM)
+        tick(20)
+        assertNull(next.state.value.pending)
+        assertEquals(db.card, next.state.value.currentWord)
+        assertTrue(db.events.isEmpty())
     }
 
     @Test fun restoredPendingAttemptDoesNotChangeId() {
