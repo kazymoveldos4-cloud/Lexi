@@ -41,7 +41,7 @@ internal sealed interface Root {
     data object Loading : Root
     data object Startup : Root
     data object Auth : Root
-    data class Main(val session: AuthState.Confirmed) : Root
+    data class Main(val session: AuthState.Confirmed, val study: Language = Language.ENGLISH) : Root
 }
 
 internal fun rootFor(ready: Boolean, onboarded: Boolean, auth: AuthState): Root = when {

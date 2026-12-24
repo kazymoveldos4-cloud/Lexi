@@ -15,7 +15,11 @@ import androidx.navigation.*
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.*
 import java.util.UUID
-import kz.lexi.app.LexiWelcomeScreen
+import kz.lexi.feature.onboarding.LexiWelcomeScreen
+import kz.lexi.core.designsystem.LexiMotion
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import kz.lexi.app.R
 import kz.lexi.core.model.Language
 
@@ -107,9 +111,13 @@ internal fun LexiHost(
                 else ScaffoldDefaults.contentWindowInsets,
             bottomBar = { Tabs(nav, root) },
         ) { padding ->
-            NavHost(nav, startDestination = start, modifier = Modifier.padding(padding)) {
+            NavHost(nav, startDestination = start, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 when (root) {
-                    Root.Startup -> navigation<StartupGraph>(startDestination = Welcome) {
+                    Root.Startup -> navigation<StartupGraph>(
+                        startDestination = Welcome,
+                        enterTransition = { fadeIn(tween(LexiMotion.Screen)) },
+                        exitTransition = { fadeOut(tween(LexiMotion.Screen)) },
+                    ) {
                         composable<Welcome> { source ->
                             LexiWelcomeScreen { nav.open(source, Onboarding) }
                         }
@@ -140,12 +148,12 @@ internal fun LexiHost(
                                 }
                                 if (models == null) dictionary(search, details)
                                 else DictionaryScreen(viewModel { DictionaryViewModel(checkNotNull(account), models.words,
-                                    models.clock, models.ids) }, search, details)
+                                    models.clock, models.ids) }, root.study, search, details)
                             }
                             composable<Search> {
                                 if (models == null) Placeholder(R.string.search)
                                 else SearchScreen(viewModel { SearchViewModel(checkNotNull(account), models.dictionary,
-                                    models.words, models.clock, models.ids) })
+                                    models.words, models.clock, models.ids, root.study) })
                             }
                             composable<WordDetails> { source ->
                                 val id = validId(source.toRoute<WordDetails>().wordId)

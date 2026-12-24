@@ -102,11 +102,11 @@ internal fun SearchScreen(vm: SearchViewModel) {
 }
 
 @Composable
-internal fun DictionaryScreen(vm: DictionaryViewModel, search: () -> Unit, details: (UUID) -> Unit) {
+internal fun DictionaryScreen(vm: DictionaryViewModel, study: Language, search: () -> Unit, details: (UUID) -> Unit) {
     val state by vm.state.collectUiState()
     var text by remember { mutableStateOf("") }
     var translation by remember { mutableStateOf("") }
-    var language by remember { mutableStateOf(Language.ENGLISH) }
+    var language by remember(study) { mutableStateOf(study) }
     Page(R.string.dictionary) {
         Action(R.string.search, search)
         Field(R.string.search, state.searchQuery) { vm.onAction(DictionaryUiAction.Search(it)) }

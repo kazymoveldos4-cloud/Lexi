@@ -163,6 +163,14 @@ class ProtectedViewModelTest {
         flush()
     }
 
+    @Test fun restoredStudyLanguageSeedsSearchWithoutChangingTranslationLanguage() {
+        val restored = checkNotNull(studyLanguage("ko"))
+        val vm = SearchViewModel(session, db, db, clock, IdGenerator.RANDOM, restored)
+        flush()
+        assertEquals(Language.KOREAN, vm.state.value.selectedLanguage)
+        assertEquals(Language.KAZAKH, db.prefs.value.translationLanguage)
+    }
+
     @Test fun explicitSearchCancelsOldAndSuppressesDuplicates() {
         val vm = search()
         assertEquals(LoadState.Idle, vm.state.value.results)

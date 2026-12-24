@@ -36,7 +36,8 @@ internal class StartupViewModel @Inject constructor(
     private val failure = MutableStateFlow(false)
     val failed = failure.asStateFlow()
     val root = combine(ready, local, state) { loaded, language, session ->
-        rootFor(loaded, language != null, session)
+        val destination = rootFor(loaded, language != null, session)
+        if (destination is Root.Main && language != null) destination.copy(study = language) else destination
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
 
     private var work: Job? = null

@@ -1,0 +1,29 @@
+<resources>
+    <string name="welcome">Қош келдің!</string>
+    <string name="tagline">Сөздерің әрқашан өзіңмен бірге.</string>
+    <string name="email">Электрондық пошта</string>
+    <string name="no_account">Аккаунтың жоқ па?</string>
+    <string name="forgot">Құпиясөзді ұмыттың ба?</string>
+    <string name="recover">Құпиясөзді қалпына келтіру</string>
+    <string name="recovery_hint">Код алу үшін электрондық поштаңызды енгізіңіз.</string>
+    <string name="new_password">Жаңа құпиясөз</string>
+    <string name="password_hint">Кемінде 8 таңбадан тұратын құпиясөз ойлап табыңыз.</string>
+    <string name="create">Тіркелгіні жасау</string>
+    <string name="verify">Поштаны растау</string>
+    <string name="code">Растау коды</string>
+    <string name="code_hint">Соңғы хаттағы 6–10 цифрдан тұратын кодты енгізіңіз.</string>
+    <string name="confirm">Растау</string>
+    <string name="send_code">Код жіберу</string>
+    <string name="resend">Кодты қайта жіберу</string>
+    <string name="change">Құпиясөзді өзгерту</string>
+    <string name="offline">Интернет байланысын тексеріңіз.</string>
+    <string name="timeout">Жауап күту уақыты аяқталды. Қайталап көріңіз.</string>
+    <string name="limit">Тым көп сұрау жіберілді. Кейінірек қайталаңыз.</string>
+    <string name="server">Сервер уақытша қолжетімсіз.</string>
+    <string name="storage">Сеансты сақтау мүмкін болмады.</string>
+    <string name="bad_email">Электрондық пошта мекенжайын тексеріңіз.</string>
+    <string name="bad_password">Кемінде 8 таңбадан тұратын қауіпсіз құпиясөз енгізіңіз.</string>
+    <string name="bad_code">Код қате немесе мерзімі өтті. Соңғы хаттағы 6–10 цифрды тексеріңіз.</string>
+    <string name="credentials">Электрондық пошта немесе құпиясөз қате.</string>
+    <string name="failed">Деректерді тексеріңіз немесе кейінірек қайталаңыз.</string>
+</resources>

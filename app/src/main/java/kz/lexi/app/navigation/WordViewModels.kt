@@ -27,7 +27,8 @@ private fun newWord(
 internal class SearchViewModel(
     session: ScreenSession, dictionary: DictionaryRepository, words: WordRepository,
     private val clock: ClockProvider, private val ids: IdGenerator,
-) : AccountViewModel<SearchUiState>(session, SearchUiState(selectedLanguage = Language.ENGLISH)) {
+    study: Language = Language.ENGLISH,
+) : AccountViewModel<SearchUiState>(session, SearchUiState(selectedLanguage = study)) {
     private val lookup = SearchDictionaryUseCase(dictionary)
     private val save = SaveWordUseCase(words, clock)
     private data class Key(val owner: UUID, val epoch: UUID, val query: String, val language: Language)

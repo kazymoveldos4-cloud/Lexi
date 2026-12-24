@@ -1,9 +1,4 @@
 <resources>
-    <string name="welcome_today">Бүгін бір сөз.</string>
-    <string name="welcome_tomorrow">Ертең жаңа мүмкіндік.</string>
-    <string name="welcome_build">0-кезең · Әзірлеу нұсқасы</string>
-    <string name="next_step">Жалғастыру</string>
-    <string name="choose_language">Үйренетін тілді таңдаңыз</string>
     <string name="english">Ағылшын тілі</string>
     <string name="spanish">Испан тілі</string>
     <string name="german">Неміс тілі</string>

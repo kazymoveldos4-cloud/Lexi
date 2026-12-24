@@ -32,10 +32,38 @@ class NetworkRuntimeTest {
             ui.onAllNodesWithText(expected).onFirst().assertIsDisplayed()
             return
         }
-        val next = ui.activity.getString(R.string.next_step)
+        val next = ui.activity.getString(kz.lexi.feature.onboarding.R.string.start)
         ui.waitUntil(10_000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(next).assertIsDisplayed().performClick()
-        ui.onNodeWithText(ui.activity.getString(R.string.english)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(next).performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithText("English").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun signupStepAndEmailSurviveRecreation() {
+        val app = ui.activity.application
+        // This test may complete onboarding only in the dedicated instrumentation package.
+        org.junit.Assume.assumeTrue(app.packageName.endsWith(".instrumentation"))
+        fun has(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        fun tap(text: String) {
+            ui.onNodeWithText(text).performScrollTo().performClick()
+            ui.waitForIdle()
+        }
+        ui.waitUntil(15_000) { has("Бастау") || has("Қош келдің!") }
+        if (has("Бастау")) {
+            tap("Бастау")
+            tap("Español")
+            ui.activityRule.scenario.recreate()
+            ui.waitUntil(15_000) { has("Español") }
+            ui.onNodeWithText("Español").assertIsSelected()
+            tap("Жалғастыру")
+        }
+        ui.waitUntil(15_000) { has("Қош келдің!") }
+        tap("Тіркелу")
+        val address = "recreate@example.invalid"
+        ui.onNodeWithContentDescription("Электрондық пошта").performTextInput(address)
+        ui.activityRule.scenario.recreate()
+        ui.waitUntil(15_000) { has("Тіркелгіні жасау") }
+        ui.onNodeWithContentDescription("Электрондық пошта").assertTextContains(address)
+        ui.onNodeWithText("Тіркелгіні жасау").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun publicGraphRejectsOriginChangeBeforeTransport() {
