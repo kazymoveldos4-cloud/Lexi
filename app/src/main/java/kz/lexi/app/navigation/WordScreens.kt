@@ -98,7 +98,7 @@ internal fun WordPage(back: () -> Unit, content: @Composable ColumnScope.() -> U
     }
 }
 
-private fun Language.localName() = when (this) {
+internal fun Language.localName() = when (this) {
     Language.ENGLISH -> "English"
     Language.SPANISH -> "Español"
     Language.GERMAN -> "Deutsch"
@@ -219,7 +219,7 @@ internal fun DictionaryContent(
         WordPage({ if (!state.saving) close() }) {
             var text by remember { mutableStateOf("") }
             var translation by remember { mutableStateOf("") }
-            var language by remember { mutableStateOf(study) }
+            var language by remember(study) { mutableStateOf(study) }
             Text(stringResource(R.string.add_word), Modifier.semantics { heading() }, style = LexiType.heading)
             ChooseLanguage(language) { if (it != null) language = it }
             LexiTextField(text, { text = it; clear() }, stringResource(R.string.word_text), enabled = !state.saving)

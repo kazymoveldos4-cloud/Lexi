@@ -12,6 +12,8 @@ data class StatisticsUiState(
     val today: kz.lexi.core.model.DailyStats? = null,
     val goal: Int? = null,
     val sessions: List<kz.lexi.core.model.LearningSession> = emptyList(),
+    val periodDays: Int = 7,
+    val periods: List<Long> = emptyList(),
     val totalXp: Long? = null,
     val streak: Int? = null,
     val dateRange: ClosedRange<LocalDate>? = null,
@@ -19,6 +21,7 @@ data class StatisticsUiState(
 ) : UiState
 
 sealed interface StatisticsUiAction : UiAction {
+    data class Period(val days: Int) : StatisticsUiAction
     data class SelectRange(val range: ClosedRange<LocalDate>) : StatisticsUiAction {
         init { require(!range.isEmpty()) }
     }

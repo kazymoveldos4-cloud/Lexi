@@ -58,13 +58,26 @@ class AccountRepositoriesTest : RepositorySessionFixture() {
         prefs.value = prefs.value.update().copy(meta = next(prefs.value.meta))
         return AppResult.Success(Unit)
     }
+    private val study = MutableStateFlow<Language?>(null)
     private val settings = OfflineSettingsRepository(scope, { AppResult.Success(prefs.value) },
         { prefs.map { AppResult.Success(it) } },
         { owner, n -> change(owner) { copy(dailyReviewGoal = n) } },
         { owner, time -> change(owner) { copy(reminderTime = time) } },
         { owner, lang -> change(owner) { copy(translationLanguage = lang) } },
         { owner, zone -> change(owner) { copy(zoneId = zone) } },
-        { fetchSettings(it) })
+        { fetchSettings(it) }, { study }, { _, language -> study.value = language })
+
+    @Test fun studyPreferenceIsOwnerScopedAndSeparateFromTranslation() = runBlocking {
+        login()
+        assertNull(settings.studyLanguage(id).first())
+        assertTrue(settings.updateStudyLanguage(other, Language.SPANISH) is AppResult.Failure)
+        assertTrue(settings.updateStudyLanguage(id, Language.KAZAKH) is AppResult.Failure)
+        Language.studyLanguages.forEach {
+            assertTrue(settings.updateStudyLanguage(id, it) is AppResult.Success)
+            assertEquals(it, settings.studyLanguage(id).first())
+        }
+        assertEquals(Language.KAZAKH, prefs.value.translationLanguage)
+    }
 
     @Test fun profileReadEditAndRepeatLogin() = runBlocking {
         login()

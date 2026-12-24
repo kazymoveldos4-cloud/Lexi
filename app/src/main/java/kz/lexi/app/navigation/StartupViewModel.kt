@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kz.lexi.core.model.Language
 
-private val Context.startupStore by preferencesDataStore("lexi_startup")
+internal val Context.startupStore by preferencesDataStore("lexi_startup")
 private val languageKey = stringPreferencesKey("onboarding_language")
 
 @HiltViewModel
@@ -27,6 +27,7 @@ internal class StartupViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val sessions: SessionManager,
     private val repository: AuthRepository,
+    private val settings: kz.lexi.domain.repository.SettingsRepository,
 ) : ViewModel(), SessionSource {
     private val store = context.startupStore
     private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
@@ -35,9 +36,15 @@ internal class StartupViewModel @Inject constructor(
     private val ready = MutableStateFlow(false)
     private val failure = MutableStateFlow(false)
     val failed = failure.asStateFlow()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val root = combine(ready, local, state) { loaded, language, session ->
         val destination = rootFor(loaded, language != null, session)
         if (destination is Root.Main && language != null) destination.copy(study = language) else destination
+    }.flatMapLatest { destination ->
+        if (destination !is Root.Main) flowOf(destination)
+        else settings.studyLanguage(destination.session.owner)
+            .map { destination.copy(study = it ?: destination.study) }
+            .catch { emit(destination) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
 
     private var work: Job? = null

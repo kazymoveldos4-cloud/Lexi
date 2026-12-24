@@ -143,7 +143,7 @@ internal fun LexiHost(
                                 val learn: (Language) -> Unit = { nav.open(source, Learning(it.code)) }
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
-                                    models.settings, models.learning, models.statistics, models.clock) }, search, learn)
+                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn)
                             }
                             composable<Dictionary> { source ->
                                 val search = { nav.open(source, Search) }
@@ -196,21 +196,23 @@ internal fun LexiHost(
                             composable<Statistics> { source ->
                                 if (models == null) Placeholder(R.string.statistics)
                                 else StatsScreen(viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
-                                    models.learning, models.settings, models.clock) }) { nav.open(source, LearningResult(it.toString())) }
+                                    models.learning, models.settings, models.clock) }, root.session.offline) { nav.open(source, LearningResult(it.toString())) }
                             }
                             composable<Profile> { source ->
                                 if (models != null) ProfileScreen(viewModel {
-                                    ProfileViewModel(checkNotNull(account), models.users, logout)
-                                }) { nav.open(source, Settings) }
+                                    ProfileViewModel(checkNotNull(account), models.users, models, logout)
+                                }, root) { nav.open(source, Settings) }
                                 else Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
                                     if (root.session.offline) Text(stringResource(R.string.offline_mode))
                                     Button(onClick = { logout(root.session.owner) }) { Text(stringResource(R.string.logout)) }
                                 }
                             }
-                            composable<Settings> {
+                            composable<Settings> { source ->
                                 if (models == null) Placeholder(R.string.settings)
-                                else SettingsScreen(viewModel { SettingsViewModel(checkNotNull(account), models.settings) })
+                                else SettingsScreen(viewModel { SettingsViewModel(checkNotNull(account), models.settings) },
+                                    root, back = { if (nav.active(source)) nav.popBackStack() },
+                                    logout = { if (nav.active(source) && account?.valid() == true) logout(root.session.owner) })
                             }
                         }
                         navigation<LearningGraph>(startDestination = Learning::class) {

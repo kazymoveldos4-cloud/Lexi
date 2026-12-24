@@ -1,6 +1,11 @@
 package kz.lexi.app.di
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.map
+import kz.lexi.app.navigation.startupStore
+import kz.lexi.app.navigation.studyLanguage
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -43,8 +48,13 @@ object SessionModule {
         OfflineUserRepository(scope, local, remote)
 
     @Provides @Singleton
-    fun settings(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource): SettingsRepository =
-        OfflineSettingsRepository(scope, local, remote)
+    fun settings(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource,
+                 @ApplicationContext context: Context): SettingsRepository {
+        fun key(owner: java.util.UUID) = stringPreferencesKey("study_$owner")
+        return OfflineSettingsRepository(scope, local, remote,
+            { owner -> context.startupStore.data.map { it[key(owner)]?.let(::studyLanguage) } },
+            { owner, language -> context.startupStore.edit { it[key(owner)] = language.code } })
+    }
 
     @Provides @Singleton
     fun dictionary(scope: RepositoryScope, source: DictionaryRemoteSource): DictionaryRepository =

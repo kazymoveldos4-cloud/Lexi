@@ -93,10 +93,34 @@ class OfflineSettingsRepository internal constructor(
     private val language: suspend (UUID, Language) -> AppResult<Unit>,
     private val zone: suspend (UUID, ZoneId) -> AppResult<Unit>,
     private val fetch: suspend (UUID) -> AppResult<RemoteRow<UserSettings>?>,
+    private val study: (UUID) -> Flow<Language?>,
+    private val select: suspend (UUID, Language) -> Unit,
 ) : SettingsRepository {
-    constructor(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource) :
+    constructor(scope: RepositoryScope, local: LocalStorage, remote: SettingsRemoteSource,
+                study: (UUID) -> Flow<Language?>, select: suspend (UUID, Language) -> Unit) :
         this(scope, local::settings, local::observeSettings, local::updateGoal, local::updateReminder,
-            local::updateTranslationLanguage, local::updateZone, remote::own)
+            local::updateTranslationLanguage, local::updateZone, remote::own, study, select)
+
+    override fun studyLanguage(userId: UUID): Flow<Language?> = flow {
+        val key = scope.capture(userId) ?: throw SettingsObservationException(AuthenticationError.UNAUTHORIZED)
+        scope.observe(key) { id -> study(id).map { AppResult.Success(it) } }.collect {
+            when (it) {
+                is AppResult.Success -> emit(it.value)
+                is AppResult.Failure -> throw SettingsObservationException(it.error)
+            }
+        }
+    }
+
+    override suspend fun updateStudyLanguage(userId: UUID, language: Language) = scope.edit(userId) { id ->
+        if (language !in Language.studyLanguages)
+            AppResult.Failure(ValidationError("studyLanguage", ValidationError.Reason.INVALID_FORMAT))
+        else try {
+            select(id, language)
+            AppResult.Success(Unit)
+        } catch (_: java.io.IOException) {
+            AppResult.Failure(StorageError.WRITE)
+        }
+    }
 
     override suspend fun settings(userId: UUID) = scope.read(userId, load)
     override suspend fun fetchRemoteSettings(userId: UUID) = scope.snapshot(userId, fetch)

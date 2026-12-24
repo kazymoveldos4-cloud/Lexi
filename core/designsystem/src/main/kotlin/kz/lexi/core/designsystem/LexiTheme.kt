@@ -60,6 +60,7 @@ object LexiMotion {
     const val Micro = 200
     const val Screen = 350
     const val Carousel = 450
+    const val ChartStart = 800
     const val Flip = 600
     const val Reward = 1000
     const val Bounce = 1400

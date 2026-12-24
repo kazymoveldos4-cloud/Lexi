@@ -26,6 +26,10 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     val meta = RecordMeta(now, now)
     val card = Word(UUID.randomUUID(), owner, en, "water", "су", meta)
     val cards = MutableStateFlow(listOf(card))
+    val study = MutableStateFlow<Language?>(null)
+    override fun studyLanguage(userId: UUID) = study
+    override suspend fun updateStudyLanguage(userId: UUID, language: Language) =
+        AppResult.Success(study.update { language })
     val prefs = MutableStateFlow(UserSettings(owner, ZoneId.of("UTC"), 5, null, meta))
     val person = MutableStateFlow(UserProfile(owner, "Аян", meta))
     val xp = MutableStateFlow(0L)
@@ -118,6 +122,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override suspend fun profile(userId: UUID) = AppResult.Success(person.value)
     override suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile> {
         pause("profile")
+        writeError?.let { return AppResult.Failure(it) }
         return AppResult.Success(person.value.copy(displayName = displayName).also { person.value = it })
     }
     override fun observe(userId: UUID) = prefs
@@ -512,8 +517,47 @@ class ProtectedViewModelTest {
         db.prefs.value = db.prefs.value.copy(zoneId = ZoneId.of("America/New_York"), dailyReviewGoal = 22)
         flush()
         assertEquals(22, home.state.value.dailyGoal)
+        assertEquals(22, stats.state.value.goal)
         assertEquals(LocalDate.of(2026, 12, 23), stats.state.value.today?.day)
         assertEquals(7, (stats.state.value.dailyStats as LoadState.Success).data.size)
+    }
+
+    @Test fun profileRejectsInvalidNamesAndKeepsOriginalOnWriteFailure() {
+        val vm = ProfileViewModel(session, db) {}
+        flush()
+        val original = db.person.value
+        for (name in listOf("   ", "a".repeat(81))) {
+            vm.onAction(ProfileUiAction.Rename(name))
+            flush()
+            assertTrue(vm.state.value.error is ValidationError)
+        }
+        db.writeError = StorageError.WRITE
+        vm.onAction(ProfileUiAction.Rename("Test"))
+        flush()
+        assertEquals(StorageError.WRITE, vm.state.value.error)
+        assertFalse(vm.state.value.saving)
+        assertEquals(original, db.person.value)
+    }
+
+    @Test fun studyAndReminderDoNotResetGoalOrHistory() {
+        val vm = SettingsViewModel(session, db)
+        val dashboard = StatisticsViewModel(session, db, db, db, clock)
+        flush()
+        assertEquals(0L, dashboard.state.value.totalXp)
+        assertEquals(listOf(0L, 0L, 0L), dashboard.state.value.periods)
+        db.xp.value = 40
+        vm.onAction(ProfileUiAction.Study(Language.SPANISH))
+        flush()
+        vm.onAction(ProfileUiAction.UpdateReminder(LocalTime.of(19, 30)))
+        flush()
+        assertEquals(Language.SPANISH, db.study.value)
+        assertEquals(LocalTime.of(19, 30), vm.state.value.reminderTime)
+        assertEquals(5, vm.state.value.dailyGoal)
+        repeat(2) {
+            dashboard.onAction(StatisticsUiAction.Refresh)
+            flush()
+            assertEquals(40L, dashboard.state.value.totalXp)
+        }
     }
 
     @Test fun profileSettingsLogoutAndValidation() {

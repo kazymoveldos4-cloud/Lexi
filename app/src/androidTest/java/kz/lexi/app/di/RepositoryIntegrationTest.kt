@@ -65,7 +65,7 @@ class RepositoryIntegrationTest {
         val scope = SessionModule.repositoryScope(manager)
         val auth = SessionModule.auth(remote, manager)
         val users = SessionModule.users(scope, local, graph.userRemoteSource())
-        val settings = SessionModule.settings(scope, local, graph.settingsRemoteSource())
+        val settings = SessionModule.settings(scope, local, graph.settingsRemoteSource(), context)
         val dictionary = SessionModule.dictionary(scope, lookup)
         val words = SessionModule.words(scope, local, DatabaseModule.writes(tx), graph.wordRemoteSource(), clock)
         val learning = SessionModule.learning(scope, local, DatabaseModule.writes(tx),

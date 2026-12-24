@@ -3,7 +3,6 @@
     <string name="all_languages">Барлық тілдер</string>
     <string name="offline_mode">Офлайн режим</string>
     <string name="logout">Шығу</string>
-    <string name="save">Сақтау</string>
     <string name="saved">Сақталды</string>
     <string name="duplicate">Бұл сөз бен аударма сөздікте бар</string>
     <string name="empty_list">Әзірге ештеңе жоқ</string>
@@ -13,22 +12,8 @@
     <string name="remove_word">Сөзді өшіру</string>
     <string name="remove_question">Сөзді сөздіктен өшіресіз бе?</string>
     <string name="cancel">Бас тарту</string>
-    <string name="daily_summary">Бүгін %1$d / %2$d жауап · %3$d XP</string>
-    <string name="goal_met">Күндік мақсат орындалды</string>
-    <string name="xp_summary">Барлығы %1$d XP · Қатарынан %2$d күн</string>
     <string name="review_progress">Меңгеру деңгейі %1$d%%</string>
     <string name="next_review">Келесі қайталау %1$s</string>
-    <string name="words_summary">%1$d сөз · %2$d қайталанған · %3$d толық меңгерілген</string>
-    <string name="word_stats">Кезекте %1$d · Орташа меңгеру %2$.1f%%</string>
     <string name="activity_day">%1$s · %2$d жауап · %3$d XP</string>
-    <string name="session_history">Аяқталған сабақтар</string>
-    <string name="display_name">Атыңыз</string>
-    <string name="daily_goal">Күндік мақсат</string>
-    <string name="target_language">Аударма тілі</string>
-    <string name="reminder">Еске салу уақыты (09:00)</string>
-    <string name="clear_reminder">Еске салуды өшіру</string>
-    <string name="time_zone">Уақыт белдеуі</string>
     <string name="translation_only">Тек аударма қолжетімді</string>
-    <string name="week_activity">Соңғы жеті күн</string>
-    <string name="invalid_time">Уақытты 09:00 түрінде енгізіңіз</string>
 </resources>

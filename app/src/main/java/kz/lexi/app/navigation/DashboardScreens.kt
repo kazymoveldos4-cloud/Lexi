@@ -26,16 +26,7 @@ import kz.lexi.feature.search.*
 import kz.lexi.feature.statistics.*
 
 @Composable
-private fun Daily(day: DailyStats?, goal: Int?, total: Long?) {
-    if (day != null && goal != null && total != null) {
-        Text(stringResource(R.string.daily_summary, day.reviewCount, goal, day.earnedXp))
-        if (GoalProgress(day.reviewCount, goal).reached) Text(stringResource(R.string.goal_met))
-        Text(stringResource(R.string.xp_summary, total, day.streakDays))
-    }
-}
-
-@Composable
-internal fun HomeScreen(vm: HomeViewModel, search: () -> Unit, learn: (Language) -> Unit) {
+internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, learn: (Language) -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm, vm::refresh)
     var choose by remember { mutableStateOf(false) }
@@ -47,7 +38,7 @@ internal fun HomeScreen(vm: HomeViewModel, search: () -> Unit, learn: (Language)
         title = { Text("Оқу тілін таңдаңыз") },
         text = {
             Column {
-                state.available.forEach { language ->
+                state.available.sortedBy { it != study }.forEach { language ->
                     TextButton(onClick = { choose = false; learn(language) }) {
                         Text(stringResource(labels.getValue(language)))
                     }
@@ -88,22 +79,13 @@ internal fun ResultScreen(vm: LearningResultViewModel, home: () -> Unit) {
 }
 
 @Composable
-internal fun StatsScreen(vm: StatisticsViewModel, result: (UUID) -> Unit) {
+internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUID) -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm) { vm.onAction(StatisticsUiAction.Refresh) }
-    Page(R.string.statistics) {
-        Daily(state.today, state.goal, state.totalXp)
+    val error = (state.dailyStats as? LoadState.Error)?.error
+    StatisticsContent(state, offline, error?.let { stringResource(it.messageRes()) }, vm::onAction, filter = {
         ChooseLanguage(state.language, all = true) { vm.onAction(StatisticsUiAction.Filter(it)) }
-        state.vocabulary?.let {
-            Text(stringResource(R.string.words_summary, it.total, it.reviewed, it.mastered))
-            Text(stringResource(R.string.word_stats, it.due, it.averageMastery))
-        }
-        Text(stringResource(R.string.week_activity))
-        Loaded(state.dailyStats, { vm.onAction(StatisticsUiAction.Refresh) }) { days ->
-            days.forEach { Text(stringResource(R.string.activity_day, it.day.toString(), it.reviewCount, it.earnedXp)) }
-        }
-        Text(stringResource(R.string.session_history))
-        if (state.sessions.isEmpty() && state.dailyStats is LoadState.Success) Text(stringResource(R.string.empty_list))
+    }) {
         state.sessions.forEach { lesson ->
             TextButton(onClick = { result(lesson.id) }) {
                 Text(stringResource(labels.getValue(lesson.language)) + " · " +
@@ -111,50 +93,23 @@ internal fun StatsScreen(vm: StatisticsViewModel, result: (UUID) -> Unit) {
                         state.today?.zoneId ?: ZoneId.systemDefault())))
             }
         }
+        Text("Күндер бойынша · барлық тіл", style = kz.lexi.core.designsystem.LexiType.button)
+        (state.dailyStats as? LoadState.Success)?.data?.asReversed()?.forEach {
+            Text(stringResource(R.string.activity_day, it.day.toString(), it.reviewCount, it.earnedXp))
+        }
     }
 }
 
 @Composable
-internal fun ProfileScreen(vm: ProfileViewModel, settings: () -> Unit) {
+internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, settings: () -> Unit) {
     val state by vm.state.collectUiState()
-    Page(R.string.profile) {
-        if (state.loading || state.saving) CircularProgressIndicator()
-        state.profile?.let { profile ->
-            var name by remember(profile) { mutableStateOf(profile.displayName) }
-            Field(R.string.display_name, name) { name = it }
-            Action(R.string.save) { vm.onAction(ProfileUiAction.Rename(name)) }
-        }
-        Failure(state.error) { vm.onAction(ProfileUiAction.Retry) }
-        Action(R.string.settings, settings)
-        Action(R.string.logout) { vm.onAction(ProfileUiAction.SignOut) }
-    }
+    ProfileContent(state, root.study.localName(), root.session.offline,
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings)
 }
 
 @Composable
-internal fun SettingsScreen(vm: SettingsViewModel) {
+internal fun SettingsScreen(vm: SettingsViewModel, root: Root.Main, back: () -> Unit, logout: () -> Unit) {
     val state by vm.state.collectUiState()
-    Page(R.string.settings) {
-        if (state.loading || state.saving) CircularProgressIndicator()
-        Failure(state.error) { vm.onAction(ProfileUiAction.Retry) }
-        state.settings?.let { prefs ->
-            var goal by remember(prefs.dailyReviewGoal) { mutableStateOf(prefs.dailyReviewGoal.toString()) }
-            var time by remember(prefs.reminderTime) { mutableStateOf(prefs.reminderTime?.toString().orEmpty()) }
-            var zone by remember(prefs.zoneId) { mutableStateOf(prefs.zoneId.id) }
-            var invalid by remember { mutableStateOf(false) }
-            Field(R.string.daily_goal, goal) { goal = it }
-            Action(R.string.save) { vm.onAction(ProfileUiAction.UpdateGoal(goal.toIntOrNull() ?: 0)) }
-            Text(stringResource(R.string.target_language))
-            ChooseLanguage(prefs.translationLanguage, target = true) { it?.let { vm.onAction(ProfileUiAction.ChangeTranslation(it)) } }
-            Field(R.string.reminder, time) { time = it; invalid = false }
-            if (invalid) Text(stringResource(R.string.invalid_time))
-            Action(R.string.save) {
-                val parsed = runCatching { LocalTime.parse(time.trim()) }.getOrNull()
-                invalid = parsed == null
-                if (parsed != null) vm.onAction(ProfileUiAction.UpdateReminder(parsed))
-            }
-            Action(R.string.clear_reminder) { time = ""; invalid = false; vm.onAction(ProfileUiAction.UpdateReminder(null)) }
-            Field(R.string.time_zone, zone) { zone = it }
-            Action(R.string.save) { vm.onAction(ProfileUiAction.Zone(zone)) }
-        }
-    }
+    SettingsContent(state, root.study, { it.localName() }, root.session.offline,
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, back, logout)
 }
