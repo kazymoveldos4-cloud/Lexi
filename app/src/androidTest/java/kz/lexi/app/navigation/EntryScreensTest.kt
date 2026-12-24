@@ -37,6 +37,47 @@ class EntryScreensTest {
         }
     }
 
+    private fun finishPlan() {
+        tap("Жалғастыру")
+        capture("LevelLight")
+        tap("Білмеймін")
+        tap("Жалғастыру")
+        tap("Оқу")
+        tap("Жалғастыру")
+        tap("Музыка")
+        tap("Спорт")
+        tap("Жалғастыру")
+        tap("10 минут")
+        tap("Жалғастыру")
+        tap("Жалғастыру")
+        tap("Қараңғы")
+        tap("Жалғастыру")
+        capture("PlanDark")
+        tap("Оқуды бастау")
+    }
+
+    @Test fun largeTypeCanSkipInterestsAndGoBack() {
+        ui.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                Box(Modifier.size(320.dp, 520.dp)) {
+                    LexiHost(Root.Startup, {})
+                }
+            }
+        }
+        tap("Бастау")
+        tap("English")
+        tap("Жалғастыру")
+        tap("Білмеймін")
+        tap("Жалғастыру")
+        tap("Оқу")
+        tap("Жалғастыру")
+        tap("Өткізіп жіберу")
+        tap("15 минут")
+        tap("Артқа")
+        tap("Жалғастыру")
+        ui.onNodeWithText("15 минут").performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
+    }
+
     @Test fun entryFlowAndAuthStates() {
         var root by mutableStateOf<Root>(Root.Startup)
         var form by mutableStateOf(AuthUiState())
@@ -63,7 +104,7 @@ class EntryScreensTest {
             ui.onNodeWithText(name).assertIsSelected().assertHeightIsAtLeast(48.dp)
         }
         capture("onboarding")
-        tap("Жалғастыру")
+        finishPlan()
         assertEquals(Language.ENGLISH, language)
         capture("signin")
         tap("Тіркелу")

@@ -49,7 +49,7 @@ private fun RowLink(label: String, value: String, enabled: Boolean, lilac: Boole
 
 @Composable
 fun ProfileContent(state: ProfileUiState, study: String, offline: Boolean, error: String?,
-                   send: (ProfileUiAction) -> Unit, settings: () -> Unit, picker: (() -> Unit)? = null) {
+                   send: (ProfileUiAction) -> Unit, settings: () -> Unit, picker: (() -> Unit)? = null, plan: (() -> Unit)? = null) {
     var edit by rememberSaveable(state.savedVersion) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -71,6 +71,7 @@ fun ProfileContent(state: ProfileUiState, study: String, offline: Boolean, error
                     TextButton({ edit = true }, enabled = !state.saving) { Text(stringResource(R.string.v4_account_content_rename)) }
                 }
             }
+            plan?.let { RowLink(stringResource(R.string.edit_plan), study, !state.saving, click = it) }
             picker?.let { RowLink(stringResource(R.string.v4_account_content_appearance), LocalCompanion.current.type.name, !state.saving, click = it) }
             if (state.streak != null && state.wordCount != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

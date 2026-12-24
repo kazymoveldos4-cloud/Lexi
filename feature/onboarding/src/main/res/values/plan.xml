@@ -1,0 +1,99 @@
+<resources>
+    <string-array name="plan_titles">
+        <item>Қай тілді үйренгің келеді?</item>
+        <item>Тілді қаншалықты білесің?</item>
+        <item>Тілді не үшін үйренгің келеді?</item>
+        <item>Сені не қызықтырады?</item>
+        <item>Күніне қанша уақыт бөле аласың?</item>
+        <item>Серігіңді таңда</item>
+        <item>Өзіңе ыңғайлы стильді таңда</item>
+        <item>Жеке оқу жоспарың дайын!</item>
+    </string-array>
+    <string-array name="plan_native">
+        <item>English</item>
+        <item>Español</item>
+        <item>Deutsch</item>
+        <item>Français</item>
+        <item>Türkçe</item>
+        <item>한국어</item>
+    </string-array>
+    <string-array name="plan_languages">
+        <item>Ағылшын тілі</item>
+        <item>Испан тілі</item>
+        <item>Неміс тілі</item>
+        <item>Француз тілі</item>
+        <item>Түрік тілі</item>
+        <item>Корей тілі</item>
+    </string-array>
+    <string-array name="plan_levels">
+        <item>A1 — Бастапқы деңгей</item>
+        <item>A2 — Қарапайым деңгей</item>
+        <item>B1 — Орта деңгей</item>
+        <item>B2 — Ортадан жоғары</item>
+        <item>C1 — Жоғары деңгей</item>
+        <item>C2 — Еркін меңгерген</item>
+        <item>Білмеймін</item>
+    </string-array>
+    <string-array name="plan_descriptions">
+        <item>Таныс сөздерді түсінемін.</item>
+        <item>Күнделікті сұрақтарға жауап беремін.</item>
+        <item>Таныс тақырыпта сөйлесе аламын.</item>
+        <item>Күрделі мәтіннің негізгі ойын түсінемін.</item>
+        <item>Ойымды нақты әрі еркін жеткіземін.</item>
+        <item>Күрделі ойдың реңктерін ажыратамын.</item>
+        <item>Негізгі сөздерден бастап көр.</item>
+    </string-array>
+    <string-array name="plan_goals">
+        <item>Оқу</item>
+        <item>Жұмыс</item>
+        <item>Саяхат</item>
+        <item>Шетелге көшу</item>
+        <item>Емтихан</item>
+        <item>Күнделікті қарым-қатынас</item>
+        <item>Өзімді дамыту</item>
+    </string-array>
+    <string-array name="plan_interests">
+        <item>IT және технология</item>
+        <item>Бизнес</item>
+        <item>Ғылым</item>
+        <item>Білім</item>
+        <item>Кино және сериалдар</item>
+        <item>Музыка</item>
+        <item>Спорт</item>
+        <item>Саяхат</item>
+        <item>Мәдениет</item>
+        <item>Ойындар</item>
+        <item>Күнделікті өмір</item>
+        <item>Тағам</item>
+    </string-array>
+    <string-array name="plan_styles">
+        <item>Жүйелік</item>
+        <item>Жарық</item>
+        <item>Қараңғы</item>
+    </string-array>
+    <string-array name="plan_fields">
+        <item>Тіл</item>
+        <item>Деңгей</item>
+        <item>Мақсат</item>
+        <item>Қызығушылық</item>
+        <item>Күнделікті уақыт</item>
+        <item>Серік</item>
+        <item>Көрініс</item>
+        <item>Ұсыныс</item>
+    </string-array>
+    <string name="existing_login">Аккаунтым бар · Кіру</string>
+    <string name="plan_step">%1$d / 8</string>
+    <string name="plan_back">Артқа</string>
+    <string name="plan_skip">Өткізіп жіберу</string>
+    <string name="plan_apply">Өзгерістерді сақтау</string>
+    <string name="plan_start">Оқуды бастау</string>
+    <string name="plan_minutes">%1$d минут</string>
+    <string name="plan_self">Бұл өз бағаң. Ресми CEFR нәтижесі емес.</string>
+    <string name="plan_multi">Бірнеше нұсқаны таңдауға болады.</string>
+    <string name="plan_none">Таңдалмаған</string>
+    <string name="plan_basic">Негізгі сөздерді сөздікке қосып, карточкалармен қайтала.</string>
+    <string name="plan_short">Қысқа сабақта бұрын сақтаған сөздеріңді карточкалармен қайтала.</string>
+    <string name="plan_full">Жаңа сөздерді іздеп, сөздігіңе қос. Содан кейін карточкалармен қайтала.</string>
+    <string name="plan_error">Жоспар сақталмады. Қайталап көр.</string>
+    <string name="plan_examples">Алдымен «%1$s» тақырыбындағы сөздерді таңда.</string>
+</resources>

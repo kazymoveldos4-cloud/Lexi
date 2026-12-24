@@ -119,10 +119,10 @@ internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUI
 }
 
 @Composable
-internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> Unit, settings: () -> Unit) {
+internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> Unit, plan: () -> Unit, settings: () -> Unit) {
     val state by vm.state.collectUiState()
     ProfileContent(state, root.study.localName(), root.session.offline,
-        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings, picker)
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings, picker, plan)
 }
 
 @Composable

@@ -52,12 +52,18 @@ fun MascotAtmosphere(choice: MascotChoice, content: @Composable (MascotPalette) 
 fun MascotPicker(
     initial: MascotChoice, onConfirm: (MascotChoice) -> Unit, onBack: () -> Unit,
     saving: Boolean = false, error: Boolean = false,
+    characterOnly: Boolean = false, confirmLabel: String? = null,
+    onSettled: ((MascotChoice) -> Unit)? = null,
 ) {
     val types = MascotType.entries
     val pager = rememberPagerState(initialPage = initial.type.ordinal) { types.size }
     val scope = rememberCoroutineScope()
     var theme by rememberSaveable { mutableStateOf(initial.theme) }
     val choice = MascotChoice(types[pager.currentPage], theme)
+    LaunchedEffect(pager.settledPage) {
+        if (characterOnly && types[pager.settledPage] != initial.type)
+            onSettled?.invoke(initial.copy(type = types[pager.settledPage]))
+    }
     fun select(index: Int) {
         scope.launch { pager.animateScrollToPage(index, animationSpec = spring(.78f, 280f)) }
     }
@@ -106,27 +112,29 @@ fun MascotPicker(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.v4_mascot_picker_appearance), style = LexiType.label)
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MascotTheme.entries.forEach { mode ->
-                    val current = mode == theme
-                    Surface(onClick = { theme = mode }, enabled = !saving, shape = LexiShapes.pill,
-                        color = if (current) palette.ink else palette.background,
-                        contentColor = if (current) palette.background else palette.ink,
-                        modifier = Modifier.semantics { selected = current }) {
-                        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                            Text(when (mode) {
-                                MascotTheme.System -> stringResource(R.string.v4_mascot_picker_system)
-                                MascotTheme.Light -> stringResource(R.string.v4_mascot_picker_light)
-                                MascotTheme.Dark -> stringResource(R.string.v4_mascot_picker_dark)
-                            }, style = LexiType.label)
+            if (!characterOnly) {
+                Text(stringResource(R.string.v4_mascot_picker_appearance), style = LexiType.label)
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MascotTheme.entries.forEach { mode ->
+                        val current = mode == theme
+                        Surface(onClick = { theme = mode }, enabled = !saving, shape = LexiShapes.pill,
+                            color = if (current) palette.ink else palette.background,
+                            contentColor = if (current) palette.background else palette.ink,
+                            modifier = Modifier.semantics { selected = current }) {
+                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                                Text(when (mode) {
+                                    MascotTheme.System -> stringResource(R.string.v4_mascot_picker_system)
+                                    MascotTheme.Light -> stringResource(R.string.v4_mascot_picker_light)
+                                    MascotTheme.Dark -> stringResource(R.string.v4_mascot_picker_dark)
+                                }, style = LexiType.label)
+                            }
                         }
                     }
                 }
             }
             if (error) Text(stringResource(R.string.v4_mascot_picker_failure), Modifier.padding(16.dp))
-            LexiPrimaryButton(stringResource(R.string.v4_mascot_picker_save), { onConfirm(choice) }, Modifier.padding(24.dp),
+            LexiPrimaryButton(confirmLabel ?: stringResource(R.string.v4_mascot_picker_save), { onConfirm(choice) }, Modifier.padding(24.dp),
                 enabled = !saving && !pager.isScrollInProgress, loading = saving,
                 fill = palette.ink, foreground = palette.background)
         }

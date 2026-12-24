@@ -39,7 +39,7 @@ internal fun LexiApp(models: ScreenModels) {
         val form: AuthViewModel = viewModel()
         LaunchedEffect(root) { if (root is Root.Main) form.clearForm() }
         val state by form.state.collectAsStateWithLifecycle()
-        LexiHost(root, vm::complete, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm, saveCompanion = vm::selectCompanion)
+        LexiHost(root, { vm.complete() }, startup = vm, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm, saveCompanion = vm::selectCompanion)
     }
 }
 
@@ -91,6 +91,7 @@ internal fun LexiHost(
     send: (AuthUiAction) -> Unit = { it.wipe() },
     logout: (UUID) -> Unit = {},
     models: ScreenModels? = null,
+    startup: StartupViewModel? = null,
     sessionSource: SessionSource? = null,
     saveCompanion: suspend (ScreenSession, MascotChoice) -> Boolean = { _, _ -> false },
     dictionary: @Composable (() -> Unit, (UUID) -> Unit) -> Unit = { search, _ ->
@@ -121,14 +122,20 @@ internal fun LexiHost(
             NavHost(nav, startDestination = start, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 when (root) {
                     Root.Startup -> navigation<StartupGraph>(
-                        startDestination = Welcome,
+                        startDestination = if (startup?.resumeDraft == true) Onboarding else Welcome,
                         enterTransition = { fadeIn(tween(LexiMotion.Tab)) },
                         exitTransition = { fadeOut(tween(LexiMotion.Tab)) },
                     ) {
                         composable<Welcome> { source ->
-                            LexiWelcomeScreen { nav.open(source, Onboarding) }
+                            LexiWelcomeScreen(onLogin = { startup?.complete() }) { nav.open(source, Onboarding) }
                         }
-                        composable<Onboarding> { OnboardingRoute(complete) }
+                        composable<Onboarding> { source ->
+                            OnboardingRoute(startup?.plans(), {
+                                if (nav.active(source) && !nav.popBackStack<Welcome>(false)) {
+                                    nav.navigate(Welcome) { popUpTo<Onboarding> { inclusive = true } }
+                                }
+                            }, onComplete = complete)
+                        }
                     }
                     Root.Auth -> navigation<AuthGraph>(startDestination = SignIn) {
                         composable<SignIn> {
@@ -151,6 +158,10 @@ internal fun LexiHost(
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
                                     models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion) { nav.open(source, CompanionPicker) }
+                            }
+                            composable<EditPlan> { source ->
+                                val back = { if (nav.active(source)) nav.popBackStack(); Unit }
+                                OnboardingRoute(startup?.plans(account, root), back, true) { back() }
                             }
                             composable<CompanionPicker> { source ->
                                 val scope = rememberCoroutineScope()
@@ -229,7 +240,7 @@ internal fun LexiHost(
                             composable<Profile> { source ->
                                 if (models != null) ProfileScreen(viewModel {
                                     ProfileViewModel(checkNotNull(account), models.users, models, logout)
-                                }, root, { nav.open(source, CompanionPicker) }) { nav.open(source, Settings) }
+                                }, root, { nav.open(source, CompanionPicker) }, { nav.open(source, EditPlan) }) { nav.open(source, Settings) }
                                 else Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
                                     if (root.session.offline) Text(stringResource(R.string.offline_mode))

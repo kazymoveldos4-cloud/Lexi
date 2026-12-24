@@ -22,7 +22,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
     api(project(":core:presentation"))
-    implementation(project(":core:designsystem"))
+    api(project(":core:designsystem"))
     api(project(":core:model"))
     api(libs.androidx.lifecycle.viewmodel.ktx)
     api(libs.androidx.lifecycle.viewmodel.savedstate)

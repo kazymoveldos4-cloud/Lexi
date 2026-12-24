@@ -1,7 +1,7 @@
 package kz.lexi.app.navigation
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
+import kz.lexi.feature.onboarding.OnboardingDraft
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kz.lexi.core.model.Language
 
 internal val Context.startupStore by preferencesDataStore("lexi_startup")
-private val languageKey = stringPreferencesKey("onboarding_language")
+internal val languageKey = stringPreferencesKey("onboarding_language")
 
 @HiltViewModel
 internal class StartupViewModel @Inject constructor(
@@ -33,14 +33,17 @@ internal class StartupViewModel @Inject constructor(
     private val companions = MascotPreferences(store)
     private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
     override val state = auth.asStateFlow()
-    private val local = MutableStateFlow<Language?>(null)
+    private val onboarded = MutableStateFlow(false)
+    var resumeDraft = false
+        private set
+    fun plans(session: ScreenSession? = null, root: Root.Main? = null) =
+        PlanStore(store, session, root?.study, root?.companion ?: kz.lexi.core.designsystem.MascotChoice())
     private val ready = MutableStateFlow(false)
     private val failure = MutableStateFlow(false)
     val failed = failure.asStateFlow()
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val root = combine(ready, local, state) { loaded, language, session ->
-        val destination = rootFor(loaded, language != null, session)
-        if (destination is Root.Main && language != null) destination.copy(study = language) else destination
+    val root = combine(ready, onboarded, state) { loaded, known, session ->
+        rootFor(loaded, known, session)
     }.flatMapLatest { destination ->
         if (destination !is Root.Main) flowOf(destination)
         else combine(
@@ -52,7 +55,6 @@ internal class StartupViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
 
     private var work: Job? = null
-    private var pending: Language? = null
 
     init {
         retry()
@@ -65,6 +67,18 @@ internal class StartupViewModel @Inject constructor(
                 }
             }
             sessions.active.collect { account ->
+                val prior = auth.value as? AuthState.Confirmed
+                if (account != null && (account.epoch != prior?.epoch || account.user.id != prior.owner)) {
+                    auth.value = AuthState.Checking
+                    try {
+                        store.attachPlan(account.user.id) { sessions.active.value?.epoch == account.epoch }
+                        if (sessions.active.value?.epoch != account.epoch) return@collect
+                        onboarded.value = true
+                    } catch (_: IOException) {
+                        failure.value = true
+                        return@collect
+                    }
+                }
                 auth.value = when {
                     account != null -> AuthState.Confirmed(account.user.id, account.epoch, account.offline)
                     auth.value is AuthState.Confirmed -> AuthState.LoggedOut
@@ -81,29 +95,24 @@ internal class StartupViewModel @Inject constructor(
         viewModelScope.launch { repository.signOut(owner) }
     }
 
-    fun complete(language: Language) {
-        if (language !in Language.studyLanguages || local.value != null || pending != null) return
-        pending = language
-        retry()
-    }
+    fun complete() { onboarded.value = true }
 
     fun retry() {
         if (work?.isActive == true) return
         failure.value = false
         work = viewModelScope.launch {
             try {
-                val chosen = pending
-                if (chosen != null) {
-                    store.edit { it[languageKey] = chosen.code }
-                    local.value = chosen
-                    pending = null
-                } else {
-                    local.value = store.data.first()[languageKey]?.let(::studyLanguage)
+                val account = sessions.active.value
+                if (account != null && auth.value !is AuthState.Confirmed) {
+                    store.attachPlan(account.user.id) { sessions.active.value?.epoch == account.epoch }
+                    if (sessions.active.value?.epoch == account.epoch)
+                        auth.value = AuthState.Confirmed(account.user.id, account.epoch, account.offline)
                 }
+                val prefs = store.data.first()
+                resumeDraft = OnboardingDraft.decode(prefs[guestDraft]) != null
+                onboarded.value = prefs[returning] == true || prefs[pendingPlan] == true || prefs[languageKey] != null
                 ready.value = true
-            } catch (_: IOException) {
-                failure.value = true
-            }
+            } catch (_: IOException) { failure.value = true }
         }
     }
 }

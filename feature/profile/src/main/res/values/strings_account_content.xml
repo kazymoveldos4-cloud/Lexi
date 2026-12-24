@@ -39,4 +39,5 @@
     <string name="v4_account_content_clear">"Уақытты өшіру"</string>
     <string name="v4_account_content_remain">"Сөздік пен оқу тарихы құрылғыда қалады."</string>
     <string name="v4_account_content_logout">"Шығу"</string>
+    <string name="edit_plan">Оқу жоспарым</string>
 </resources>

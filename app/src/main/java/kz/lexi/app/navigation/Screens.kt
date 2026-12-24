@@ -11,13 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kz.lexi.app.R
 import kz.lexi.core.model.Language
-import kz.lexi.feature.onboarding.LanguageScreen
+import kz.lexi.feature.onboarding.*
 import kz.lexi.feature.onboarding.OnboardingViewModel
 
 internal val labels = mapOf(
@@ -48,17 +49,26 @@ internal fun Action(@StringRes label: Int, click: () -> Unit) {
 }
 
 @Composable
-internal fun OnboardingRoute(onComplete: (Language) -> Unit) {
-    val vm: OnboardingViewModel = viewModel()
+internal fun OnboardingRoute(
+    repository: OnboardingRepository?, back: () -> Unit, editing: Boolean = false, onComplete: (Language) -> Unit,
+) {
+    val vm: OnboardingViewModel = viewModel { OnboardingViewModel(createSavedStateHandle(), repository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val exit by rememberUpdatedState(back)
+    val done by rememberUpdatedState(onComplete)
     val owner = LocalLifecycleOwner.current
-    val complete by rememberUpdatedState(onComplete)
-    LaunchedEffect(owner, state.completed) {
-        if (state.completed) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            state.selectedLanguage?.let(complete)
+    LaunchedEffect(owner, vm) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            vm.effects.collect {
+                when (it) {
+                    OnboardingEffect.Exit -> exit()
+                    is OnboardingEffect.Submitted -> done(it.language)
+                }
+            }
         }
     }
-    LanguageScreen(state, vm::onAction)
+    androidx.activity.compose.BackHandler { vm.onAction(OnboardingUiAction.Back) }
+    PersonalizedOnboarding(state, editing, vm::onAction)
 }
 
 @Composable

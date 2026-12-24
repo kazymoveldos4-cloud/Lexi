@@ -55,6 +55,19 @@ class NetworkRuntimeTest {
             ui.waitUntil(15_000) { has("Español") }
             ui.onNodeWithText("Español").assertIsSelected()
             tap("Жалғастыру")
+            tap("Білмеймін")
+            tap("Жалғастыру")
+            tap("Оқу")
+            tap("Жалғастыру")
+            tap("Музыка")
+            tap("Спорт")
+            tap("Жалғастыру")
+            tap("10 минут")
+            tap("Жалғастыру")
+            tap("Жалғастыру")
+            tap("Қараңғы")
+            tap("Жалғастыру")
+            tap("Оқуды бастау")
         }
         ui.waitUntil(15_000) { has("Қош келдің!") }
         tap("Тіркелу")
