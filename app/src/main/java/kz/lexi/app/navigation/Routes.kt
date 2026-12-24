@@ -19,6 +19,7 @@ internal sealed interface MainTab
 @Serializable internal data object Dictionary : MainTab
 @Serializable internal data object Statistics : MainTab
 @Serializable internal data object Profile : MainTab
+@Serializable internal data object CompanionPicker
 @Serializable internal data object Settings
 @Serializable internal data object Search
 @Serializable internal data class LookupDetails(val index: Int)
@@ -42,7 +43,8 @@ internal sealed interface Root {
     data object Loading : Root
     data object Startup : Root
     data object Auth : Root
-    data class Main(val session: AuthState.Confirmed, val study: Language = Language.ENGLISH) : Root
+    data class Main(val session: AuthState.Confirmed, val study: Language = Language.ENGLISH,
+                    val companion: kz.lexi.core.designsystem.MascotChoice = kz.lexi.core.designsystem.MascotChoice()) : Root
 }
 
 internal fun rootFor(ready: Boolean, onboarded: Boolean, auth: AuthState): Root = when {

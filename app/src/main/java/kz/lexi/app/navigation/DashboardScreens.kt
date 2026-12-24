@@ -6,6 +6,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -15,6 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kz.lexi.app.R
 import kz.lexi.feature.home.HomeContent
+import kz.lexi.core.designsystem.*
 import kz.lexi.core.common.*
 import kz.lexi.core.model.*
 import kz.lexi.core.presentation.*
@@ -26,14 +28,17 @@ import kz.lexi.feature.search.*
 import kz.lexi.feature.statistics.*
 
 @Composable
-internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, learn: (Language) -> Unit) {
+internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, learn: (Language) -> Unit,
+                        companion: MascotChoice, picker: () -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm, vm::refresh)
     var choose by remember { mutableStateOf(false) }
-    HomeContent(state, search, start = {
-        val only = state.available.singleOrNull()
-        if (only != null) learn(only) else choose = true
-    }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })
+    MascotAtmosphere(companion) {
+        HomeContent(state, search, companion = companion, choose = picker, start = {
+            val only = state.available.singleOrNull()
+            if (only != null) learn(only) else choose = true
+        }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })
+    }
     if (choose) AlertDialog(onDismissRequest = { choose = false },
         title = { Text("Оқу тілін таңдаңыз") },
         text = {
@@ -48,9 +53,13 @@ internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, 
 }
 
 @Composable
-internal fun LessonScreen(vm: LearningViewModel, finish: (UUID) -> Unit, home: () -> Unit) {
+internal fun LessonScreen(vm: LearningViewModel, companion: MascotChoice, finish: (UUID, ReviewRating?) -> Unit, home: () -> Unit) {
     val state by vm.state.collectUiState()
-    OnceResumed(state.completed) { state.completed?.let(finish) }
+    val actor = remember(vm) { MascotAnimationController() }
+    LaunchedEffect(state.lastEvent) {
+        state.lastRating?.let { actor.send(if (it.isCorrect) MascotEvent.Correct else MascotEvent.Incorrect) }
+    }
+    OnceResumed(state.completed) { state.completed?.let { finish(it, state.lastRating) } }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val exit = {
         if (!state.busy && state.completed == null) {
@@ -58,7 +67,7 @@ internal fun LessonScreen(vm: LearningViewModel, finish: (UUID) -> Unit, home: (
         }
     }
     BackHandler(onBack = exit)
-    LearningContent(state, state.error?.let { stringResource(it.messageRes()) }, exit, vm::onAction)
+    LearningContent(state, state.error?.let { stringResource(it.messageRes()) }, exit, { LexiMascot(companion.type, Modifier.size(62.dp), actor) }, vm::onAction)
     if (confirm) ExitLessonDialog({ confirm = false }, home)
 }
 
@@ -71,10 +80,19 @@ internal fun ExitLessonDialog(cancel: () -> Unit, leave: () -> Unit) {
 }
 
 @Composable
-internal fun ResultScreen(vm: LearningResultViewModel, home: () -> Unit) {
+internal fun ResultScreen(vm: LearningResultViewModel, companion: MascotChoice, rating: ReviewRating?,
+                          consumed: () -> Unit, home: () -> Unit) {
     val state by vm.state.collectUiState()
     Loaded(state.result, vm::retry) { summary ->
-        LearningReward(summary.count, summary.xp, summary.dailyPercent, home)
+        val feedback = remember { rating }
+        val actor = remember { MascotAnimationController() }
+        LaunchedEffect(Unit) {
+            feedback?.let { actor.send(if (it.isCorrect) MascotEvent.Correct else MascotEvent.Incorrect) }
+            consumed()
+        }
+        LearningReward(summary.count, summary.xp, summary.dailyPercent, home) {
+            LexiMascot(companion.type, Modifier.size(76.dp), actor)
+        }
     }
 }
 

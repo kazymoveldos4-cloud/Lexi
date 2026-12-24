@@ -30,6 +30,7 @@ internal class StartupViewModel @Inject constructor(
     private val settings: kz.lexi.domain.repository.SettingsRepository,
 ) : ViewModel(), SessionSource {
     private val store = context.startupStore
+    private val companions = MascotPreferences(store)
     private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
     override val state = auth.asStateFlow()
     private val local = MutableStateFlow<Language?>(null)
@@ -42,9 +43,12 @@ internal class StartupViewModel @Inject constructor(
         if (destination is Root.Main && language != null) destination.copy(study = language) else destination
     }.flatMapLatest { destination ->
         if (destination !is Root.Main) flowOf(destination)
-        else settings.studyLanguage(destination.session.owner)
-            .map { destination.copy(study = it ?: destination.study) }
-            .catch { emit(destination) }
+        else combine(
+            settings.studyLanguage(destination.session.owner).catch { emit(null) },
+            companions.observe(destination.session.owner).catch { emit(destination.companion) },
+        ) { language, companion ->
+            destination.copy(study = language ?: destination.study, companion = companion)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
 
     private var work: Job? = null
@@ -69,6 +73,9 @@ internal class StartupViewModel @Inject constructor(
             }
         }
     }
+
+    suspend fun selectCompanion(session: ScreenSession, choice: kz.lexi.core.designsystem.MascotChoice) =
+        try { companions.save(session, choice) } catch (_: IOException) { false }
 
     fun logout(owner: java.util.UUID) {
         viewModelScope.launch { repository.signOut(owner) }

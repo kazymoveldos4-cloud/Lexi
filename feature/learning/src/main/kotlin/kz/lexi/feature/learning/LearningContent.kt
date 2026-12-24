@@ -43,7 +43,8 @@ private fun Ratings(state: LearningUiState, enabled: Boolean, send: (LearningUiA
 
 @Composable
 fun LearningContent(
-    state: LearningUiState, error: String?, exit: () -> Unit, send: (LearningUiAction) -> Unit,
+    state: LearningUiState, error: String?, exit: () -> Unit,
+    companion: @Composable () -> Unit = {}, send: (LearningUiAction) -> Unit,
 ) {
     val word = state.currentWord
     val ready = !state.busy && state.pending == null && error == null && state.completed == null
@@ -51,6 +52,7 @@ fun LearningContent(
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             IconButton(exit, Modifier.align(Alignment.CenterStart).semantics { contentDescription = "Сабақтан шығу" },
                 enabled = !state.busy) { Text("×", style = LexiType.heading) }
+            Box(Modifier.align(Alignment.CenterEnd)) { companion() }
             if (word != null) Text("${state.position} / ${state.total}", style = LexiType.label)
         }
         if (word != null) {
@@ -96,14 +98,17 @@ fun LearningContent(
 }
 
 @Composable
-fun LearningReward(count: Int, xp: Long, percent: Int, home: () -> Unit) {
+fun LearningReward(count: Int, xp: Long, percent: Int, home: () -> Unit, companion: @Composable () -> Unit = {}) {
     val fade = remember { Animatable(0f) }
     LaunchedEffect(Unit) { fade.animateTo(1f, tween(LexiMotion.Screen, delayMillis = 250)) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LexiSpace.screen),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column {
-            Text("Керемет!", Modifier.semantics { heading() }, style = LexiType.display)
-            Text("Бүгінгі жаттығу аяқталды.", color = LexiColors.Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Керемет!", Modifier.semantics { heading() }, style = LexiType.display)
+                Text("Бүгінгі жаттығу аяқталды.", color = LexiColors.Muted)
+            }
+            companion()
         }
         Surface(shape = LexiShapes.hero, color = LexiColors.Lime) {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

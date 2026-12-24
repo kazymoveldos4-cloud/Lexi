@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 fun LexiPrimaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false,
-) = ActionButton(text, onClick, modifier, enabled, loading, LexiColors.action, LexiColors.White)
+    fill: Color = LexiColors.action, foreground: Color = LexiColors.White,
+) = ActionButton(text, onClick, modifier, enabled, loading, fill, foreground)
 
 @Composable
 fun LexiSecondaryButton(

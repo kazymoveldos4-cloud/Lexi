@@ -105,10 +105,11 @@ internal class LearningViewModel(
             handle.remove<String>("attempt")
             change { it.copy(pending = null, currentWord = null, revealed = false) }
         }
-        result.get()
+        val recorded = result.get()
         handle.remove<String>("attempt")
         if (queue.firstOrNull() == attempt.wordId) queue.removeFirst()
-        change { it.copy(currentWord = null, progress = null, revealed = false, pending = null) }
+        change { it.copy(currentWord = null, progress = null, revealed = false, pending = null,
+            lastEvent = recorded.id, lastRating = recorded.rating) }
         next()
     }
 

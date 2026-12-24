@@ -5,6 +5,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import kz.lexi.core.designsystem.Sticker
+import kz.lexi.core.designsystem.MascotChoice
+import kz.lexi.core.designsystem.MascotPicker
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.Lifecycle
@@ -36,7 +39,7 @@ internal fun LexiApp(models: ScreenModels) {
         val form: AuthViewModel = viewModel()
         LaunchedEffect(root) { if (root is Root.Main) form.clearForm() }
         val state by form.state.collectAsStateWithLifecycle()
-        LexiHost(root, vm::complete, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm)
+        LexiHost(root, vm::complete, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm, saveCompanion = vm::selectCompanion)
     }
 }
 
@@ -88,6 +91,7 @@ internal fun LexiHost(
     logout: (UUID) -> Unit = {},
     models: ScreenModels? = null,
     sessionSource: SessionSource? = null,
+    saveCompanion: suspend (ScreenSession, MascotChoice) -> Boolean = { _, _ -> false },
     dictionary: @Composable (() -> Unit, (UUID) -> Unit) -> Unit = { search, _ ->
         Placeholder(R.string.dictionary) { Action(R.string.search, search) }
     },
@@ -106,6 +110,7 @@ internal fun LexiHost(
     val identity = (root as? Root.Main)?.session
     key(identity?.owner ?: root, identity?.epoch) {
         val nav = rememberNavController()
+        var finalReaction by remember { mutableStateOf<kz.lexi.core.model.ReviewRating?>(null) }
         Scaffold(
             contentWindowInsets = if (root == Root.Startup) WindowInsets(0, 0, 0, 0)
                 else ScaffoldDefaults.contentWindowInsets,
@@ -143,7 +148,25 @@ internal fun LexiHost(
                                 val learn: (Language) -> Unit = { nav.open(source, Learning(it.code)) }
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
-                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn)
+                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion) { nav.open(source, CompanionPicker) }
+                            }
+                            composable<CompanionPicker> { source ->
+                                val scope = rememberCoroutineScope()
+                                var saving by remember { mutableStateOf(false) }
+                                var error by remember { mutableStateOf(false) }
+                                val back = { if (nav.active(source) && !saving) nav.popBackStack(); Unit }
+                                androidx.activity.compose.BackHandler(onBack = back)
+                                MascotPicker(root.companion, onConfirm = { choice ->
+                                    if (!saving && account?.valid() == true && nav.active(source)) {
+                                        saving = true
+                                        error = false
+                                        scope.launch {
+                                            val success = saveCompanion(account, choice)
+                                            saving = false
+                                            if (success) back() else error = true
+                                        }
+                                    }
+                                }, onBack = back, saving = saving, error = error)
                             }
                             composable<Dictionary> { source ->
                                 val search = { nav.open(source, Search) }
@@ -232,7 +255,10 @@ internal fun LexiHost(
                                     if (models == null) lesson(language, finish)
                                     else LessonScreen(viewModel { LearningViewModel(checkNotNull(account),
                                         createSavedStateHandle(), language, models.learning, models.words,
-                                        models.statistics, models.clock, models.ids) }, finish) {
+                                        models.statistics, models.clock, models.ids) }, root.companion, { id, rating ->
+                                            finalReaction = rating
+                                            finish(id)
+                                        }) {
                                         if (nav.active(source)) nav.popBackStack<Home>(inclusive = false)
                                     }
                                 }
@@ -241,7 +267,7 @@ internal fun LexiHost(
                                 val id = validId(source.toRoute<LearningResult>().sessionId)
                                 if (models != null && id != null) ResultScreen(viewModel {
                                     LearningResultViewModel(checkNotNull(account), createSavedStateHandle(), models)
-                                }, home = {
+                                }, root.companion, finalReaction, { finalReaction = null }, home = {
                                     if (nav.active(source)) nav.popBackStack<Home>(inclusive = false)
                                 })
                                 else Placeholder(if (id == null) R.string.invalid_link else R.string.result) {
