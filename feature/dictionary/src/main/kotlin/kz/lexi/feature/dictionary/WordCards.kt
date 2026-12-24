@@ -1,4 +1,6 @@
 package kz.lexi.feature.dictionary
+
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,14 +15,14 @@ import kz.lexi.core.model.Word
 
 @Composable
 fun VocabularySummary(total: Long, due: Long) {
-    Surface(shape = LexiShapes.hero, color = LexiColors.Lilac) {
+    Surface(shape = LexiShapes.hero, color = Adaptive.Lilac) {
         Row(Modifier.fillMaxWidth().heightIn(min = 145.dp).padding(LexiSpace.s20),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("$total сөз", style = LexiType.display.copy(fontSize = 36.sp))
-                Text("$due сөз қайталауға дайын", style = LexiType.label)
+                Text(stringResource(R.string.v4_word_cards_total, total), style = LexiType.display.copy(fontSize = 36.sp))
+                Text(stringResource(R.string.v4_word_cards_due, due), style = LexiType.label)
             }
-            LexiCharacterBadge(Sticker.Book, size = 92.dp)
+            LexiMascot(LocalCompanion.current.type, Modifier.size(84.dp))
         }
     }
 }
@@ -28,9 +30,9 @@ fun VocabularySummary(total: Long, due: Long) {
 @Composable
 fun WordTile(word: Word, index: Int, mastery: Int?, open: () -> Unit) {
     val fill = when (index % 3) {
-        0 -> LexiColors.Lime
-        1 -> LexiColors.Sky
-        else -> LexiColors.Peach
+        0 -> Adaptive.Lime
+        1 -> Adaptive.Sky
+        else -> Adaptive.Peach
     }
     Surface(onClick = open, shape = LexiShapes.card, color = fill) {
         Row(Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(horizontal = LexiSpace.s16, vertical = LexiSpace.s12),
@@ -38,7 +40,7 @@ fun WordTile(word: Word, index: Int, mastery: Int?, open: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(word.text, style = LexiType.button)
                 Text(word.translation, style = LexiType.label)
-                if (mastery != null) Text("Меңгеру деңгейі $mastery%", style = LexiType.caption)
+                if (mastery != null) Text(stringResource(R.string.v4_word_cards_mastery, mastery), style = LexiType.caption)
             }
             Text("›", Modifier.clearAndSetSemantics {}, style = LexiType.heading)
         }
@@ -47,19 +49,19 @@ fun WordTile(word: Word, index: Int, mastery: Int?, open: () -> Unit) {
 
 @Composable
 fun WordHero(text: String, translation: String?, transcription: String?, definition: String?) {
-    Surface(shape = LexiShapes.hero, color = LexiColors.Peach) {
+    Surface(shape = LexiShapes.hero, color = Adaptive.Peach) {
         Column(Modifier.fillMaxWidth().heightIn(min = 255.dp).padding(LexiSpace.s20)) {
             Text(text, Modifier.semantics { heading() }, style = LexiType.display)
             if (!transcription.isNullOrBlank()) Text(transcription, style = LexiType.button)
             Spacer(Modifier.height(LexiSpace.s24))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(translation.orEmpty(), Modifier.weight(1f), style = LexiType.heading)
-                LexiCharacterBadge(Sticker.Pencil, size = 108.dp)
+                LexiMascot(LocalCompanion.current.type, Modifier.size(72.dp), active = false, onTap = null)
             }
         }
     }
     if (!definition.isNullOrBlank()) {
-        Text("Анықтамасы", style = LexiType.button)
+        Text(stringResource(R.string.v4_word_cards_definition), style = LexiType.button)
         LexiCard(Modifier.fillMaxWidth()) { Text(definition) }
     }
 }

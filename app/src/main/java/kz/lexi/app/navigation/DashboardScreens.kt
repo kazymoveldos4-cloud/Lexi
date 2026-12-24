@@ -39,8 +39,8 @@ internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, 
             if (only != null) learn(only) else choose = true
         }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })
     }
-    if (choose) AlertDialog(onDismissRequest = { choose = false },
-        title = { Text("Оқу тілін таңдаңыз") },
+    if (choose) kz.lexi.core.designsystem.LexiDialog(onDismissRequest = { choose = false },
+        title = { Text(stringResource(R.string.v4_dashboard_screens_language)) },
         text = {
             Column {
                 state.available.sortedBy { it != study }.forEach { language ->
@@ -49,7 +49,7 @@ internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, 
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { choose = false }) { Text("Бас тарту") } })
+        }, confirmButton = { TextButton(onClick = { choose = false }) { Text(stringResource(R.string.v4_dashboard_screens_cancel)) } })
 }
 
 @Composable
@@ -73,10 +73,10 @@ internal fun LessonScreen(vm: LearningViewModel, companion: MascotChoice, finish
 
 @Composable
 internal fun ExitLessonDialog(cancel: () -> Unit, leave: () -> Unit) {
-    AlertDialog(onDismissRequest = cancel, title = { Text("Сабақтан шығасыз ба?") },
-        text = { Text("Жауаптарыңыз сақталады. Сабақты кейін жалғастыра аласыз.") },
-        confirmButton = { TextButton(onClick = leave) { Text("Шығу") } },
-        dismissButton = { TextButton(onClick = cancel) { Text("Жалғастыру") } })
+    kz.lexi.core.designsystem.LexiDialog(onDismissRequest = cancel, title = { Text(stringResource(R.string.v4_dashboard_screens_exit)) },
+        text = { Text(stringResource(R.string.v4_dashboard_screens_keep)) },
+        confirmButton = { TextButton(onClick = leave) { Text(stringResource(R.string.v4_dashboard_screens_leave)) } },
+        dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.v4_dashboard_screens_resume)) } })
 }
 
 @Composable
@@ -111,7 +111,7 @@ internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUI
                         state.today?.zoneId ?: ZoneId.systemDefault())))
             }
         }
-        Text("Күндер бойынша · барлық тіл", style = kz.lexi.core.designsystem.LexiType.button)
+        Text(stringResource(R.string.v4_dashboard_screens_days), style = kz.lexi.core.designsystem.LexiType.button)
         (state.dailyStats as? LoadState.Success)?.data?.asReversed()?.forEach {
             Text(stringResource(R.string.activity_day, it.day.toString(), it.reviewCount, it.earnedXp))
         }
@@ -119,10 +119,10 @@ internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUI
 }
 
 @Composable
-internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, settings: () -> Unit) {
+internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> Unit, settings: () -> Unit) {
     val state by vm.state.collectUiState()
     ProfileContent(state, root.study.localName(), root.session.offline,
-        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings)
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings, picker)
 }
 
 @Composable

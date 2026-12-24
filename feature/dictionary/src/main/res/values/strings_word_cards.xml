@@ -1,0 +1,6 @@
+<resources>
+    <string name="v4_word_cards_total">"%1$s сөз"</string>
+    <string name="v4_word_cards_due">"%1$s сөз қайталауға дайын"</string>
+    <string name="v4_word_cards_mastery">"Меңгеру деңгейі %1$s%%"</string>
+    <string name="v4_word_cards_definition">"Анықтамасы"</string>
+</resources>

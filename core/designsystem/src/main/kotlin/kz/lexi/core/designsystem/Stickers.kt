@@ -142,15 +142,15 @@ fun LexiStickerCard(
     val status = stringResource(if (locked) R.string.sticker_locked else R.string.sticker_unlocked)
     Surface(
         modifier, shape = LexiShapes.tab,
-        border = if (selected) BorderStroke(2.dp, LexiColors.action) else null,
-        color = if (locked) LexiColors.panel else when (sticker) {
-            Sticker.Speech -> LexiColors.Lime
-            Sticker.Book -> LexiColors.Peach
-            Sticker.Owl -> LexiColors.Lilac
-            Sticker.Drop -> LexiColors.Sky
-            else -> LexiColors.panel
+        border = if (selected) BorderStroke(2.dp, Adaptive.action) else null,
+        color = if (locked) Adaptive.panel else when (sticker) {
+            Sticker.Speech -> Adaptive.Lime
+            Sticker.Book -> Adaptive.Peach
+            Sticker.Owl -> Adaptive.Lilac
+            Sticker.Drop -> Adaptive.Sky
+            else -> Adaptive.panel
         },
-        contentColor = LexiColors.text,
+        contentColor = Adaptive.text,
     ) {
         Column(
             Modifier.selectable(selected, role = Role.RadioButton, onClick = onSelect)
@@ -162,7 +162,7 @@ fun LexiStickerCard(
             if (locked) LexiLockedSticker(sticker, Modifier.clearAndSetSemantics {}, size)
             else LexiSticker(sticker, size = size, description = null)
             Text(stringResource(sticker.title), style = LexiType.caption, textAlign = TextAlign.Center)
-            if (locked) Text(status, Modifier.clearAndSetSemantics {}, style = LexiType.caption, color = LexiColors.supporting)
+            if (locked) Text(status, Modifier.clearAndSetSemantics {}, style = LexiType.caption, color = Adaptive.supporting)
         }
     }
 }
@@ -188,7 +188,7 @@ fun LexiStickerPreview(
 fun LexiRewardCard(
     sticker: Sticker, message: String, modifier: Modifier = Modifier, animate: Boolean = false,
 ) {
-    LexiCard(modifier, color = LexiColors.selected) {
+    LexiCard(modifier, color = Adaptive.selected) {
         LexiAnimatedSticker(sticker, StickerMotion.RewardPop, Modifier.align(Alignment.CenterHorizontally),
             play = animate, description = null)
         Text(stringResource(sticker.title), style = LexiType.heading)

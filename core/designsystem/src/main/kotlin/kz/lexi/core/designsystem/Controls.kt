@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.*
@@ -21,14 +22,14 @@ import androidx.compose.ui.unit.dp
 fun LexiPrimaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false,
-    fill: Color = LexiColors.action, foreground: Color = LexiColors.White,
+    fill: Color = Adaptive.action, foreground: Color = MaterialTheme.colorScheme.onPrimary,
 ) = ActionButton(text, onClick, modifier, enabled, loading, fill, foreground)
 
 @Composable
 fun LexiSecondaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, loading: Boolean = false,
-) = ActionButton(text, onClick, modifier, enabled, loading, LexiColors.selected, LexiColors.text)
+) = ActionButton(text, onClick, modifier, enabled, loading, Adaptive.selected, Adaptive.text)
 
 @Composable
 private fun ActionButton(
@@ -47,7 +48,7 @@ private fun ActionButton(
         shape = LexiShapes.pill,
         colors = ButtonDefaults.buttonColors(
             containerColor = fill, contentColor = foreground,
-            disabledContainerColor = LexiColors.disabled, disabledContentColor = LexiColors.supporting,
+            disabledContainerColor = Adaptive.disabled, disabledContentColor = Adaptive.supporting,
         ),
     ) {
         if (loading) {
@@ -81,7 +82,7 @@ fun LexiTextField(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier) {
-        Text(label, style = LexiType.label, color = LexiColors.text, modifier = Modifier.clearAndSetSemantics {})
+        Text(label, style = LexiType.label, color = Adaptive.text, modifier = Modifier.clearAndSetSemantics {})
         Spacer(Modifier.height(LexiSpace.s8))
         TextField(
             value, onValueChange, enabled = enabled, singleLine = true,
@@ -90,17 +91,17 @@ fun LexiTextField(
                 if (errorMessage != null) error(errorMessage)
             },
             visualTransformation = transformation, keyboardOptions = keyboardOptions,
-            placeholder = placeholder?.let { hint -> { Text(hint, color = LexiColors.supporting) } },
+            placeholder = placeholder?.let { hint -> { Text(hint, color = Adaptive.supporting) } },
             trailingIcon = trailing, shape = LexiShapes.card, textStyle = LexiType.body,
             isError = errorMessage != null,
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = LexiColors.panel, unfocusedContainerColor = LexiColors.panel,
-                disabledContainerColor = LexiColors.disabled, errorContainerColor = LexiColors.errorContainer,
-                focusedIndicatorColor = LexiColors.action, unfocusedIndicatorColor = Color.Transparent,
+                focusedContainerColor = Adaptive.panel, unfocusedContainerColor = Adaptive.panel,
+                disabledContainerColor = Adaptive.disabled, errorContainerColor = Adaptive.errorContainer,
+                focusedIndicatorColor = Adaptive.action, unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
             ),
         )
-        if (errorMessage != null) Text(errorMessage, style = LexiType.label, color = LexiColors.text,
+        if (errorMessage != null) Text(errorMessage, style = LexiType.label, color = Adaptive.text,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
@@ -125,10 +126,15 @@ fun LexiPasswordField(
 
 @Composable
 fun LexiCard(
-    modifier: Modifier = Modifier, color: Color = LexiColors.panel,
+    modifier: Modifier = Modifier, color: Color = Adaptive.panel,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(modifier, shape = LexiShapes.card, color = color, contentColor = LexiColors.text) {
+    val visibility = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { visibility.animateTo(1f, tween(LexiMotion.Card)) }
+    Surface(modifier.graphicsLayer {
+        alpha = visibility.value
+        translationY = (1f - visibility.value) * 6.dp.toPx()
+    }, shape = LexiShapes.card, color = color, contentColor = Adaptive.text) {
         Column(Modifier.padding(LexiSpace.s16), content = content)
     }
 }
@@ -136,14 +142,14 @@ fun LexiCard(
 @Composable
 fun LexiProgressBar(
     progress: Float, description: String, modifier: Modifier = Modifier,
-    track: Color = LexiColors.selected,
+    track: Color = Adaptive.selected,
 ) {
     val target = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-    val amount by animateFloatAsState(target, tween(LexiMotion.Micro))
+    val amount by animateFloatAsState(target, tween(LexiMotion.ChartStart))
     LinearProgressIndicator(
         progress = { amount },
         modifier = modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description },
-        color = LexiColors.action, trackColor = track, gapSize = 0.dp, drawStopIndicator = {},
+        color = Adaptive.action, trackColor = track, gapSize = 0.dp, drawStopIndicator = {},
     )
 }
 
@@ -156,8 +162,8 @@ fun LexiChip(
         selected, onClick, { Text(label) }, modifier.heightIn(min = LexiSpace.touch),
         enabled = enabled, shape = LexiShapes.pill, border = null,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = LexiColors.panel, selectedContainerColor = LexiColors.selected,
-            labelColor = LexiColors.text, selectedLabelColor = LexiColors.text,
+            containerColor = Adaptive.panel, selectedContainerColor = Adaptive.selected,
+            labelColor = Adaptive.text, selectedLabelColor = Adaptive.text,
         ),
     )
 }

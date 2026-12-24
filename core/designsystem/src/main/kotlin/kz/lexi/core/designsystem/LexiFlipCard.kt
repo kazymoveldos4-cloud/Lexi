@@ -1,5 +1,7 @@
 package kz.lexi.core.designsystem
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,7 @@ fun LexiFlipCard(
             cameraDistance = 28f * density
             rotationY = degrees - if (visibleBack) 180f else 0f
         }.clickable(enabled = enabled && settled, role = Role.Button,
-            onClickLabel = if (back) "Сөзді көру" else "Жауабын көру", onClick = flip)) {
+            onClickLabel = if (back) stringResource(R.string.v4_lexi_flip_card_front) else stringResource(R.string.v4_lexi_flip_card_back), onClick = flip)) {
             content(visibleBack)
         }
     }

@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 private fun ComponentsPreview() {
     LexiTheme {
-        Surface(color = LexiColors.background) {
+        Surface(color = Adaptive.background) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(LexiSpace.s12)) {
                 LexiTopBar("Сөздік", actions = {
                     LexiIconButton("Сөз қосу", {}) { Text("+", style = LexiType.heading) }
@@ -24,7 +24,7 @@ private fun ComponentsPreview() {
                     LexiPasswordField("", {}, false, {})
                     LexiPrimaryButton("Кіру", {})
                     LexiSecondaryButton("Бастау", {})
-                    LexiCard(Modifier.fillMaxWidth(), LexiColors.Sky) {
+                    LexiCard(Modifier.fillMaxWidth(), Adaptive.Sky) {
                         Text("Water", style = LexiType.button)
                         Text("Су", style = LexiType.body)
                     }
@@ -50,7 +50,7 @@ private fun ComponentsPreview() {
 @Composable
 private fun StickersPreview() {
     LexiTheme {
-        Surface(color = LexiColors.Canvas) {
+        Surface(color = Adaptive.Canvas) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(LexiSpace.s16),
                 verticalArrangement = Arrangement.spacedBy(LexiSpace.s12)) {
                 Sticker.entries.chunked(3).forEach { row ->

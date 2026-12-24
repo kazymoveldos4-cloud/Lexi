@@ -78,12 +78,12 @@ internal fun ChooseLanguage(
 
 @Composable
 private fun Saved(result: SaveOutcome?) {
-    if (result != null) Text(stringResource(if (result == SaveOutcome.DUPLICATE) R.string.duplicate else R.string.saved))
+    if (result != null) LexiSnackbar(stringResource(if (result == SaveOutcome.DUPLICATE) R.string.duplicate else R.string.saved))
 }
 
 @Composable
 private fun ConfirmRemove(cancel: () -> Unit, confirm: () -> Unit) {
-    AlertDialog(onDismissRequest = cancel, title = { Text(stringResource(R.string.remove_question)) },
+    kz.lexi.core.designsystem.LexiDialog(onDismissRequest = cancel, title = { Text(stringResource(R.string.remove_question)) },
         confirmButton = { Action(R.string.remove_word, confirm) }, dismissButton = { Action(R.string.cancel, cancel) })
 }
 
@@ -92,20 +92,21 @@ internal fun WordPage(back: () -> Unit, content: @Composable ColumnScope.() -> U
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
         .padding(horizontal = LexiSpace.screen, vertical = LexiSpace.s16),
         verticalArrangement = Arrangement.spacedBy(LexiSpace.s16)) {
-        Text("lexi.", style = LexiType.heading)
-        TextButton(onClick = back, contentPadding = PaddingValues(0.dp)) { Text("‹  Артқа", style = LexiType.button) }
+        Text(stringResource(R.string.v4_word_screens_brand), style = LexiType.heading)
+        TextButton(onClick = back, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.v4_word_screens_back), style = LexiType.button) }
         content()
     }
 }
 
+@Composable
 internal fun Language.localName() = when (this) {
-    Language.ENGLISH -> "English"
-    Language.SPANISH -> "Español"
-    Language.GERMAN -> "Deutsch"
-    Language.FRENCH -> "Français"
-    Language.TURKISH -> "Türkçe"
-    Language.KOREAN -> "한국어"
-    Language.KAZAKH -> "Қазақша"
+    Language.ENGLISH -> stringResource(R.string.v4_word_screens_en)
+    Language.SPANISH -> stringResource(R.string.v4_word_screens_es)
+    Language.GERMAN -> stringResource(R.string.v4_word_screens_de)
+    Language.FRENCH -> stringResource(R.string.v4_word_screens_fr)
+    Language.TURKISH -> stringResource(R.string.v4_word_screens_tr)
+    Language.KOREAN -> stringResource(R.string.v4_word_screens_ko)
+    Language.KAZAKH -> stringResource(R.string.v4_word_screens_kk)
 }
 
 @Composable
@@ -119,14 +120,14 @@ internal fun SearchContent(state: SearchUiState, send: (SearchUiAction) -> Unit,
     var languages by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     WordPage(back) {
-        Text("Сөз іздеу", Modifier.semantics { heading() }, style = LexiType.heading)
-        LexiTextField(state.query, { send(SearchUiAction.QueryChanged(it)) }, stringResource(R.string.word_text),
+        Text(stringResource(R.string.v4_word_screens_search), Modifier.semantics { heading() }, style = LexiType.heading)
+        LexiSearchBar(state.query, { send(SearchUiAction.QueryChanged(it)) }, stringResource(R.string.word_text),
             trailing = if (state.query.isEmpty()) null else {
-                { LexiIconButton("Іздеуді тазарту", { send(SearchUiAction.QueryChanged("")) }) { Text("×", style = LexiType.heading) } }
+                { LexiIconButton(stringResource(R.string.v4_word_screens_clear), { send(SearchUiAction.QueryChanged("")) }) { Text("×", style = LexiType.heading) } }
             })
         Box {
             TextButton(onClick = { languages = true }) {
-                Text("${state.selectedLanguage?.localName().orEmpty()} → Қазақша", color = LexiColors.Muted)
+                Text(stringResource(R.string.v4_word_screens_direction, state.selectedLanguage?.localName().orEmpty()), color = Adaptive.Muted)
             }
             DropdownMenu(languages, onDismissRequest = { languages = false }) {
                 Language.studyLanguages.forEach { language ->
@@ -138,11 +139,11 @@ internal fun SearchContent(state: SearchUiState, send: (SearchUiAction) -> Unit,
             }
         }
         when (val result = state.results) {
-            LoadState.Idle -> LexiPrimaryButton("Іздеу", {
+            LoadState.Idle -> LexiPrimaryButton(stringResource(R.string.v4_word_screens_submit), {
                 focus.clearFocus()
                 send(SearchUiAction.Submit)
             }, enabled = state.query.isNotBlank())
-            LoadState.Empty -> LexiEmptyState("Сөз табылмады. Басқа сөзді енгізіңіз.")
+            LoadState.Empty -> LexiEmptyState(stringResource(R.string.v4_word_screens_none))
             is LoadState.Loading -> LexiLoadingState()
             is LoadState.Error -> LexiErrorState(stringResource(result.error.messageRes()), {
                 send(SearchUiAction.Retry)
@@ -173,7 +174,7 @@ internal fun LookupContent(
     val entry = hits.getOrNull(index)
     WordPage(back) {
         if (entry == null) {
-            LexiEmptyState("Сөзді қайта іздеңіз.")
+            LexiEmptyState(stringResource(R.string.v4_word_screens_retry))
             return@WordPage
         }
         var translation by remember(entry) { mutableStateOf(entry.translation.orEmpty()) }
@@ -187,12 +188,12 @@ internal fun LookupContent(
         }
         if (state.saved != null) {
             Saved(state.saved)
-            LexiPrimaryButton("Сөздікке өту", dictionary)
+            LexiPrimaryButton(stringResource(R.string.v4_word_screens_dictionary), dictionary)
         } else {
             if (edit) LexiTextField(translation, { translation = it }, stringResource(R.string.translation), enabled = !state.saving)
-            else TextButton(onClick = { edit = true }, enabled = !state.saving) { Text("Аударманы өзгерту") }
+            else TextButton(onClick = { edit = true }, enabled = !state.saving) { Text(stringResource(R.string.v4_word_screens_edit_translation)) }
             Failure(state.saveError)
-            LexiPrimaryButton("Сөздікке сақтау", {
+            LexiPrimaryButton(stringResource(R.string.v4_word_screens_save_word), {
                 send(SearchUiAction.SaveWord(entry, translation))
             }, enabled = translation.isNotBlank(), loading = state.saving)
         }
@@ -227,8 +228,8 @@ internal fun DictionaryContent(
             Failure(state.deleteError)
             Saved(state.saved)
             if (state.saved == SaveOutcome.INSERTED) {
-                LexiPrimaryButton("Сөздікке өту", ::close)
-            } else LexiPrimaryButton("Сөздікке сақтау", {
+                LexiPrimaryButton(stringResource(R.string.v4_word_screens_dictionary), ::close)
+            } else LexiPrimaryButton(stringResource(R.string.v4_word_screens_save_word), {
                 send(DictionaryUiAction.Add(text, translation, language))
             }, enabled = text.isNotBlank() && translation.isNotBlank(), loading = state.saving)
         }
@@ -242,27 +243,27 @@ internal fun DictionaryContent(
         verticalArrangement = Arrangement.spacedBy(LexiSpace.s12),
     ) {
         item("header") {
-            Text("lexi.", style = LexiType.heading)
+            Text(stringResource(R.string.v4_word_screens_brand), style = LexiType.heading)
             Spacer(Modifier.height(LexiSpace.s24))
-            Text("Менің сөздігім", Modifier.semantics { heading() }, style = LexiType.heading)
-            if (state.offline) Text("Офлайн режим", style = LexiType.label)
+            Text(stringResource(R.string.v4_word_screens_title), Modifier.semantics { heading() }, style = LexiType.heading)
+            if (state.offline) Text(stringResource(R.string.v4_word_screens_offline), style = LexiType.label)
         }
         item("counts") {
             state.summary?.let { VocabularySummary(it.total, it.due) }
             Failure(state.summaryError, retry)
         }
         item("actions") {
-            Surface(onClick = search, shape = LexiShapes.card, color = LexiColors.panel) {
-                Text("Сөз іздеу  +", Modifier.fillMaxWidth().padding(LexiSpace.s16), style = LexiType.button)
+            Surface(onClick = search, shape = LexiShapes.card, color = Adaptive.panel) {
+                Text(stringResource(R.string.v4_word_screens_add), Modifier.fillMaxWidth().padding(LexiSpace.s16), style = LexiType.button)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { clear(); manual = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.add_word)) }
                 TextButton(onClick = { filters = !filters }, modifier = Modifier.weight(1f)) {
-                    Text(if (filters) "Жабу" else "Сүзгі")
+                    Text(if (filters) stringResource(R.string.v4_word_screens_close) else stringResource(R.string.v4_word_screens_filters))
                 }
             }
             if (filters || state.searchQuery.isNotEmpty() || state.languageFilter != null) {
-                LexiTextField(state.searchQuery, { send(DictionaryUiAction.Search(it)) }, "Сөздіктен іздеу")
+                LexiSearchBar(state.searchQuery, { send(DictionaryUiAction.Search(it)) }, stringResource(R.string.v4_word_screens_query))
                 ChooseLanguage(state.languageFilter, all = true) { send(DictionaryUiAction.Filter(it)) }
             }
         }
@@ -271,9 +272,9 @@ internal fun DictionaryContent(
             is LoadState.Error -> item { LexiErrorState(stringResource(rows.error.messageRes()), retry) }
             LoadState.Empty -> item {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    LexiCharacterBadge(Sticker.Pencil, size = 92.dp)
+                    LexiMascot(LocalCompanion.current.type, Modifier.size(72.dp), active = false, onTap = null)
                     LexiEmptyState(if (state.searchQuery.isBlank() && state.languageFilter == null)
-                        "Сөздік бос. Алғашқы сөзіңізді қосыңыз." else "Сүзгіге сәйкес сөз табылмады.")
+                        stringResource(R.string.v4_word_screens_empty) else stringResource(R.string.v4_word_screens_filtered))
                 }
             }
             is LoadState.Success -> itemsIndexed(rows.data, key = { _, word -> word.id.toString() }) { index, word ->
@@ -322,10 +323,10 @@ internal fun DetailsScreen(vm: WordDetailsViewModel, back: () -> Unit) {
             if (editing) {
                 LexiTextField(text, { text = it }, stringResource(R.string.word_text), enabled = !state.busy)
                 LexiTextField(translation, { translation = it }, stringResource(R.string.translation), enabled = !state.busy)
-                LexiPrimaryButton("Сақтау", { vm.edit(text, translation) },
+                LexiPrimaryButton(stringResource(R.string.v4_word_screens_save), { vm.edit(text, translation) },
                     enabled = text.isNotBlank() && translation.isNotBlank() &&
                         (text.trim() != row.text || translation.trim() != row.translation), loading = state.busy)
-            } else LexiPrimaryButton("Өзгерту", { editing = true })
+            } else LexiPrimaryButton(stringResource(R.string.v4_word_screens_edit), { editing = true })
             LexiSecondaryButton(stringResource(R.string.remove_word), { confirm = true }, enabled = !state.busy)
             if (confirm) ConfirmRemove({ confirm = false }) { confirm = false; vm.remove() }
         }

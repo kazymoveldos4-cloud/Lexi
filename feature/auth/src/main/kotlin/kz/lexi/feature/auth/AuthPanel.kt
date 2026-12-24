@@ -72,25 +72,25 @@ fun AuthPanel(state: AuthUiState, signIn: String, signUp: String, send: (AuthUiA
                 Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .heightIn(min = viewport).padding(horizontal = LexiSpace.screen, vertical = LexiSpace.s32),
             ) {
-                Text("lexi.", style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
+                Text(stringResource(R.string.v4_auth_panel_brand), style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
                 Spacer(Modifier.height(LexiSpace.s24))
                 Text(title, Modifier.semantics { heading() },
                     style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
                 Spacer(Modifier.height(LexiSpace.s8))
-                Text(state.notice ?: stringResource(when (step) {
+                Text(state.notice?.let { stringResource(it) } ?: stringResource(when (step) {
                     AuthStep.Login -> R.string.tagline
                     AuthStep.Register -> R.string.password_hint
                     AuthStep.Forgot -> R.string.recovery_hint
                     AuthStep.Verify, AuthStep.Reset -> R.string.code_hint
-                }), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = LexiColors.supporting)
+                }), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Adaptive.supporting)
                 val spacious = login && viewport >= 720.dp
                 if (spacious) Spacer(Modifier.height(LexiSpace.s20))
-                LexiSticker(Sticker.Speech, Modifier.align(Alignment.End),
-                    size = if (viewport < 600.dp) 64.dp else 105.dp, description = null)
+                LexiMascot(LocalCompanion.current.type, Modifier.align(Alignment.End)
+                    .size(if (viewport < 600.dp) 64.dp else 105.dp))
                 if (spacious) Spacer(Modifier.height(LexiSpace.s8))
                 LexiTextField(
                     state.email, { send(AuthUiAction.EmailChanged(it)) }, stringResource(R.string.email),
-                    placeholder = if (codeStep) null else "name@example.com",
+                    placeholder = if (codeStep) null else stringResource(R.string.v4_auth_panel_example),
                     enabled = enabled && !codeStep, keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = if (step == AuthStep.Forgot) ImeAction.Done else ImeAction.Next,
@@ -116,7 +116,7 @@ fun AuthPanel(state: AuthUiState, signIn: String, signUp: String, send: (AuthUiA
                 }
                 (state.error ?: state.validation)?.let { problem ->
                     val text = stringResource(message(problem, codeStep))
-                    LexiCard(Modifier.fillMaxWidth(), color = LexiColors.errorContainer) {
+                    LexiCard(Modifier.fillMaxWidth(), color = Adaptive.errorContainer) {
                         Text(text, Modifier.semantics { error(text); liveRegion = LiveRegionMode.Polite })
                     }
                 }

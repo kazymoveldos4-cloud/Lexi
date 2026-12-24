@@ -23,14 +23,14 @@ import kz.lexi.core.model.Language
 
 @Composable
 private fun Intro(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = LexiColors.Canvas) {
+    Surface(color = Adaptive.Canvas) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val viewport = maxHeight
             Column(
                 Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .heightIn(min = viewport).padding(horizontal = LexiSpace.screen, vertical = LexiSpace.s32),
             ) {
-                Text("lexi.", style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
+                Text(stringResource(R.string.v4_intro_screens_brand), style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
                 Spacer(Modifier.height(LexiSpace.s16))
                 content()
             }
@@ -45,21 +45,17 @@ fun LexiWelcomeScreen(onContinue: () -> Unit) {
     Intro {
         Surface(
             Modifier.fillMaxWidth().heightIn(max = 380.dp).aspectRatio(1f).alpha(reveal.value),
-            shape = LexiShapes.hero, color = LexiColors.Lime,
+            shape = LexiShapes.hero, color = Adaptive.Lime,
         ) {
             BoxWithConstraints {
-                LexiAnimatedSticker(Sticker.Speech, StickerMotion.Bounce,
-                    Modifier.align(Alignment.Center).offset(y = -maxHeight * .06f),
-                    size = maxHeight * .62f, description = null)
-                LexiSticker(Sticker.Pencil, Modifier.align(Alignment.BottomEnd).padding(LexiSpace.s20),
-                    size = maxHeight * .26f, description = null)
+                LexiMascot(MascotType.Ocean, Modifier.align(Alignment.Center).size(maxHeight * .82f))
             }
         }
         Spacer(Modifier.height(LexiSpace.s32))
         Text(stringResource(R.string.intro_title), Modifier.alpha(reveal.value).semantics { heading() },
             style = LexiType.display.copy(fontSize = 32.sp, lineHeight = 42.sp))
         Spacer(Modifier.height(LexiSpace.s12))
-        Text(stringResource(R.string.intro_body), color = LexiColors.Muted, style = LexiType.body)
+        Text(stringResource(R.string.intro_body), color = Adaptive.Muted, style = LexiType.body)
         Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(LexiSpace.s24))
         LexiPrimaryButton(stringResource(R.string.start), onContinue)
@@ -67,18 +63,18 @@ fun LexiWelcomeScreen(onContinue: () -> Unit) {
 }
 
 private val names = mapOf(
-    Language.ENGLISH to "English", Language.SPANISH to "Español",
-    Language.GERMAN to "Deutsch", Language.FRENCH to "Français",
-    Language.TURKISH to "Türkçe", Language.KOREAN to "한국어",
+    Language.ENGLISH to R.string.v4_intro_screens_en, Language.SPANISH to R.string.v4_intro_screens_es,
+    Language.GERMAN to R.string.v4_intro_screens_de, Language.FRENCH to R.string.v4_intro_screens_fr,
+    Language.TURKISH to R.string.v4_intro_screens_tr, Language.KOREAN to R.string.v4_intro_screens_ko,
 )
 
 @Composable
 fun LanguageScreen(state: OnboardingUiState, send: (OnboardingUiAction) -> Unit) {
     Intro {
         Surface(Modifier.fillMaxWidth().heightIn(max = 280.dp).aspectRatio(345f / 235f),
-            shape = LexiShapes.hero, color = LexiColors.Lilac) {
+            shape = LexiShapes.hero, color = Adaptive.Lilac) {
             BoxWithConstraints(contentAlignment = Alignment.Center) {
-                LexiSticker(Sticker.Book, size = maxHeight * .75f, description = null)
+                LexiMascot(MascotType.Ocean, Modifier.size(maxHeight * .75f))
             }
         }
         Spacer(Modifier.height(LexiSpace.s32))
@@ -91,13 +87,13 @@ fun LanguageScreen(state: OnboardingUiState, send: (OnboardingUiAction) -> Unit)
                         val selected = state.selectedLanguage == language
                         Surface(
                             Modifier.weight(1f).fillMaxHeight(), shape = LexiShapes.card,
-                            color = if (selected) LexiColors.selected else LexiColors.panel,
+                            color = if (selected) Adaptive.selected else Adaptive.panel,
                         ) {
                             Box(Modifier.selectable(selected, enabled = !state.completed, role = Role.RadioButton) {
                                 send(OnboardingUiAction.Select(language.code))
                             }.heightIn(min = 56.dp).padding(horizontal = LexiSpace.s12, vertical = LexiSpace.s8),
                                 contentAlignment = Alignment.CenterStart) {
-                                Text(names.getValue(language), style = LexiType.body, fontWeight = FontWeight.Bold)
+                                Text(stringResource(names.getValue(language)), style = LexiType.body, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

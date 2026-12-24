@@ -1,0 +1,9 @@
+<resources>
+    <string name="v4_dashboard_screens_language">"Оқу тілін таңдаңыз"</string>
+    <string name="v4_dashboard_screens_cancel">"Бас тарту"</string>
+    <string name="v4_dashboard_screens_exit">"Сабақтан шығасыз ба?"</string>
+    <string name="v4_dashboard_screens_keep">"Жауаптарыңыз сақталады. Сабақты кейін жалғастыра аласыз."</string>
+    <string name="v4_dashboard_screens_leave">"Шығу"</string>
+    <string name="v4_dashboard_screens_resume">"Жалғастыру"</string>
+    <string name="v4_dashboard_screens_days">"Күндер бойынша · барлық тіл"</string>
+</resources>

@@ -23,4 +23,9 @@
     <string name="to_home">Басты бетке оралу</string>
     <string name="loading">Жүктелуде…</string>
     <string name="home_tab">Басты</string>
+    <string name="library_tab">Кітапхана</string>
+    <string name="study_tab">Оқу</string>
+    <string name="study_deck">Сөз карточкалары</string>
+    <string name="study_hint">Сөзді еске түсіріп, жауабыңды тексер. Бағаңа қарай келесі қайталау уақыты белгіленеді.</string>
+    <string name="study_begin">Қайталауды бастау</string>
 </resources>

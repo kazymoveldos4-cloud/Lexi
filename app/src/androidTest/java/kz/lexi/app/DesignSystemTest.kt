@@ -29,7 +29,8 @@ class DesignSystemTest {
         }
         ui.setContent {
             LexiTheme {
-                assertEquals(LexiColors.Canvas, MaterialTheme.colorScheme.background)
+                val dark = androidx.compose.foundation.isSystemInDarkTheme()
+                assertEquals(MascotPalette.of(MascotType.Ocean, dark).background, MaterialTheme.colorScheme.background)
                 assertEquals(LexiType.family, MaterialTheme.typography.bodyLarge.fontFamily)
                 Text(letters)
             }

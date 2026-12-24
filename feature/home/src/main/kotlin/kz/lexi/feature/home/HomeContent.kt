@@ -1,4 +1,6 @@
 package kz.lexi.feature.home
+
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,18 +23,18 @@ fun HomeContent(
 ) {
     val ink = LocalContentColor.current
     val dark = companion != null && ink == Color.White
-    val cardInk = if (dark) Color.White else LexiColors.Ink
-    val panel = if (dark) Color(0xFF252630) else LexiColors.White
-    val button = if (dark) lerp(Color.White, companion!!.type.accent, .38f) else LexiColors.action
-    val buttonText = if (dark) LexiColors.Ink else Color.White
+    val cardInk = ink
+    val panel = Adaptive.panel
+    val button = Adaptive.action
+    val buttonText = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LexiSpace.screen, vertical = LexiSpace.s8),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("lexi.", Modifier.weight(1f), style = LexiType.heading)
+            Text(stringResource(R.string.v4_home_content_brand), Modifier.weight(1f), style = LexiType.heading)
             if (companion == null) LexiCharacterBadge(Sticker.Speech, size = 56.dp)
-            else TextButton(choose) { Text("Серік · ${companion.type.name}  ›", color = ink) }
+            else TextButton(choose) { Text(stringResource(R.string.v4_home_content_picker, companion.type.name), color = ink) }
         }
         when {
             state.loading -> LexiLoadingState()
@@ -42,21 +44,21 @@ fun HomeContent(
                 val goal = state.dailyGoal ?: return@Column
                 val due = state.dueWordsCount ?: return@Column
                 Column {
-                    Text("Сәлем, ${state.profile?.displayName.orEmpty()}!", Modifier.semantics { heading() },
+                    Text(stringResource(R.string.v4_home_content_hello, state.profile?.displayName.orEmpty()), Modifier.semantics { heading() },
                         style = LexiType.heading.copy(fontSize = 32.sp))
-                    Text("Бүгін жаңа сөз үйренеміз бе?", color = if (companion == null) LexiColors.Muted else ink)
-                    if (state.offline) Text("Офлайн режим", style = LexiType.label)
+                    Text(stringResource(R.string.v4_home_content_prompt), color = if (companion == null) Adaptive.Muted else ink)
+                    if (state.offline) Text(stringResource(R.string.v4_home_content_offline), style = LexiType.label)
                 }
                 Surface(shape = LexiShapes.hero, color = companion?.let {
                     lerp(panel, it.type.accent, if (dark) .23f else .36f)
-                } ?: LexiColors.Lime, contentColor = cardInk) {
+                } ?: Adaptive.Lime, contentColor = cardInk) {
                     Column(Modifier.fillMaxWidth().padding(LexiSpace.s20)) {
-                        Text("Күндік мақсат", style = LexiType.button)
+                        Text(stringResource(R.string.v4_home_content_goal), style = LexiType.button)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("${day.reviewCount} / $goal", style = LexiType.display)
                                 val remaining = goal - day.reviewCount
-                                Text(if (remaining > 0) "$remaining жауап қалды" else "Мақсат орындалды!", style = LexiType.label)
+                                Text(if (remaining > 0) stringResource(R.string.v4_home_content_remaining, remaining) else stringResource(R.string.v4_home_content_completed), style = LexiType.label)
                             }
                             if (companion == null) {
                                 LexiAnimatedSticker(Sticker.Speech, StickerMotion.Bounce,
@@ -67,35 +69,32 @@ fun HomeContent(
                                 LexiMascot(companion.type, Modifier.fillMaxWidth(.42f).height(116.dp), actor)
                             }
                         }
-                        LexiProgressBar(day.reviewCount.toFloat() / goal, "Күндік мақсат", track = if (dark) button else LexiColors.White)
+                        LexiProgressBar(day.reviewCount.toFloat() / goal, stringResource(R.string.v4_home_content_goal), track = panel)
                     }
                 }
-                Surface(onClick = start, enabled = state.canLearn, shape = LexiShapes.hero, color = if (dark) panel else LexiColors.Peach, contentColor = cardInk) {
+                Surface(onClick = start, enabled = state.canLearn, shape = LexiShapes.hero, color = if (dark) panel else Adaptive.Peach, contentColor = cardInk) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = LexiSpace.s20, vertical = LexiSpace.s8),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("$due сөз", style = LexiType.heading)
-                            Text(if (due == 0) "Қазір қайталайтын сөз жоқ" else "Қайталауға дайын", style = LexiType.label)
-                            if (state.newWords > 0) Text("Жаңа сөздер: ${state.newWords}", style = LexiType.caption)
+                            Text(stringResource(R.string.v4_home_content_due, due), style = LexiType.heading)
+                            Text(if (due == 0) stringResource(R.string.v4_home_content_empty) else stringResource(R.string.v4_home_content_ready), style = LexiType.label)
+                            if (state.newWords > 0) Text(stringResource(R.string.v4_home_content_fresh, state.newWords), style = LexiType.caption)
                         }
-                        LexiCharacterBadge(Sticker.Book, size = 80.dp)
                     }
                 }
                 Surface(shape = LexiShapes.large, color = panel, contentColor = cardInk) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Жетістіктер", style = LexiType.button)
-                            Text("${state.totalXp} XP · ${day.streakDays} күн қатарынан", style = LexiType.label)
-                            Text("Бүгін ${day.earnedXp} XP", style = LexiType.caption)
+                            Text(stringResource(R.string.v4_home_content_achievements), style = LexiType.button)
+                            Text(stringResource(R.string.v4_home_content_streak, state.totalXp ?: "—", day.streakDays), style = LexiType.label)
+                            Text(stringResource(R.string.v4_home_content_today, day.earnedXp), style = LexiType.caption)
                         }
-                        LexiCharacterBadge(Sticker.Owl, size = 52.dp)
-                        LexiCharacterBadge(Sticker.Drop, size = 52.dp)
                     }
                 }
                 if (state.canLearn) {
-                    LexiPrimaryButton(if (state.activeLanguage == null) "Оқуды бастау  →" else "Сабақты жалғастыру  →", start, fill = button, foreground = buttonText)
-                    TextButton(onClick = search) { Text("Сөз іздеу", color = ink) }
-                } else LexiPrimaryButton("Сөз іздеу", search, fill = button, foreground = buttonText)
+                    LexiPrimaryButton(if (state.activeLanguage == null) stringResource(R.string.v4_home_content_start) else stringResource(R.string.v4_home_content_resume), start, fill = button, foreground = buttonText)
+                    TextButton(onClick = search) { Text(stringResource(R.string.v4_home_content_search), color = ink) }
+                } else LexiPrimaryButton(stringResource(R.string.v4_home_content_search), search, fill = button, foreground = buttonText)
             }
         }
     }

@@ -58,6 +58,8 @@ object LexiShapes {
 object LexiMotion {
     const val Press = 120
     const val Micro = 200
+    const val Tab = 250
+    const val Card = 300
     const val Screen = 350
     const val Carousel = 450
     const val ChartStart = 800
@@ -90,25 +92,55 @@ object LexiType {
     )
 }
 
-private val scheme = with(LexiColors) {
-    lightColorScheme(
-        primary = action, onPrimary = White, primaryContainer = selected, onPrimaryContainer = text,
-        secondary = supporting, onSecondary = White, secondaryContainer = selected, onSecondaryContainer = text,
-        tertiary = Ink, onTertiary = White, tertiaryContainer = Lilac, onTertiaryContainer = Ink,
-        background = background, onBackground = text, surface = panel, onSurface = text,
-        surfaceVariant = Canvas, onSurfaceVariant = supporting, surfaceTint = Ink,
-        surfaceBright = White, surfaceDim = Canvas, surfaceContainer = Canvas,
-        surfaceContainerLowest = White, surfaceContainerLow = White,
-        surfaceContainerHigh = Canvas, surfaceContainerHighest = Canvas,
-        outline = Muted, outlineVariant = disabled, inverseSurface = Ink, inverseOnSurface = White,
-        inversePrimary = Lime, scrim = Ink, error = Ink, onError = White,
-        errorContainer = errorContainer, onErrorContainer = Ink,
+val LocalCompanion = androidx.compose.runtime.compositionLocalOf { MascotChoice() }
+
+object Adaptive {
+    val Ink @Composable get() = MaterialTheme.colorScheme.onSurface
+    val White @Composable get() = MaterialTheme.colorScheme.surface
+    val Canvas @Composable get() = MaterialTheme.colorScheme.background
+    val Lime @Composable get() = MaterialTheme.colorScheme.primaryContainer
+    val Lilac @Composable get() = MaterialTheme.colorScheme.tertiaryContainer
+    val Peach @Composable get() = MaterialTheme.colorScheme.secondaryContainer
+    val Sky @Composable get() = androidx.compose.ui.graphics.lerp(White, LocalCompanion.current.type.accent, .11f)
+    val Rose @Composable get() = MaterialTheme.colorScheme.errorContainer
+    val Muted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val action @Composable get() = MaterialTheme.colorScheme.primary
+    val selected @Composable get() = Lime
+    val background @Composable get() = Canvas
+    val panel @Composable get() = White
+    val text @Composable get() = Ink
+    val supporting @Composable get() = Muted
+    val errorContainer @Composable get() = Rose
+    val disabled @Composable get() = Ink.copy(alpha = .12f)
+}
+
+internal fun adaptiveScheme(p: MascotPalette, dark: Boolean): ColorScheme {
+    val surface = if (dark) Color(0xFF20222D) else Color.White
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    fun tint(amount: Float) = androidx.compose.ui.graphics.lerp(surface, p.accent, amount)
+    val action = androidx.compose.ui.graphics.lerp(p.accent, p.ink, if (dark) .48f else .50f)
+    val muted = if (dark) Color(0xFFD3D7E6) else Color(0xFF41495C)
+    return base.copy(
+        primary = action, onPrimary = surface, primaryContainer = tint(.24f), onPrimaryContainer = p.ink,
+        secondary = action, onSecondary = surface, secondaryContainer = tint(.08f), onSecondaryContainer = p.ink,
+        tertiary = action, onTertiary = surface, tertiaryContainer = tint(.17f), onTertiaryContainer = p.ink,
+        background = p.background, onBackground = p.ink, surface = surface, onSurface = p.ink,
+        surfaceVariant = tint(.08f), onSurfaceVariant = muted, surfaceTint = action,
+        surfaceContainer = surface, surfaceContainerLow = surface, surfaceContainerHigh = tint(.05f),
+        surfaceContainerHighest = tint(.1f), surfaceContainerLowest = p.background,
+        outline = muted, outlineVariant = p.ink.copy(alpha = .16f),
     )
 }
 
 private val shapes = with(LexiShapes) { Shapes(small, medium, card, large, hero) }
 
 @Composable
-fun LexiTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = LexiType.material, shapes = shapes, content = content)
+fun LexiTheme(choice: MascotChoice = MascotChoice(), content: @Composable () -> Unit) {
+    val dark = choice.isDark()
+    val scheme = androidx.compose.runtime.remember(choice.type, dark) {
+        adaptiveScheme(MascotPalette.of(choice.type, dark), dark)
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalCompanion provides choice) {
+        MaterialTheme(colorScheme = scheme, typography = LexiType.material, shapes = shapes, content = content)
+    }
 }

@@ -1,5 +1,7 @@
 package kz.lexi.core.designsystem
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -25,12 +27,15 @@ import kotlinx.coroutines.launch
 data class MascotChoice(val type: MascotType = MascotType.Ocean, val theme: MascotTheme = MascotTheme.System)
 
 @Composable
+internal fun MascotChoice.isDark() = when (theme) {
+    MascotTheme.Light -> false
+    MascotTheme.Dark -> true
+    MascotTheme.System -> isSystemInDarkTheme()
+}
+
+@Composable
 fun MascotAtmosphere(choice: MascotChoice, content: @Composable (MascotPalette) -> Unit) {
-    val dark = when (choice.theme) {
-        MascotTheme.Light -> false
-        MascotTheme.Dark -> true
-        MascotTheme.System -> isSystemInDarkTheme()
-    }
+    val dark = choice.isDark()
     val palette = MascotPalette.of(choice.type, dark)
     val top = animateColorAsState(palette.top, tween(LexiMotion.Carousel), label = "sky")
     val accent = animateColorAsState(palette.accent, tween(LexiMotion.Carousel), label = "glow")
@@ -60,9 +65,9 @@ fun MascotPicker(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             TextButton(onBack, Modifier.align(Alignment.Start).padding(start = 12.dp), enabled = !saving) {
-                Text("‹  Артқа", color = palette.ink)
+                Text(stringResource(R.string.v4_mascot_picker_back), color = palette.ink)
             }
-            Text("Серігіңді таңда", Modifier.padding(16.dp).semantics { heading() }, style = LexiType.heading)
+            Text(stringResource(R.string.v4_mascot_picker_title), Modifier.padding(16.dp).semantics { heading() }, style = LexiType.heading)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 HorizontalPager(pager, Modifier.fillMaxWidth().testTag("mascot-pager"),
                     contentPadding = PaddingValues(horizontal = maxWidth * .18f),
@@ -101,7 +106,7 @@ fun MascotPicker(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text("Көрініс", style = LexiType.label)
+            Text(stringResource(R.string.v4_mascot_picker_appearance), style = LexiType.label)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MascotTheme.entries.forEach { mode ->
@@ -112,16 +117,16 @@ fun MascotPicker(
                         modifier = Modifier.semantics { selected = current }) {
                         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                             Text(when (mode) {
-                                MascotTheme.System -> "Жүйе"
-                                MascotTheme.Light -> "Ашық"
-                                MascotTheme.Dark -> "Қараңғы"
+                                MascotTheme.System -> stringResource(R.string.v4_mascot_picker_system)
+                                MascotTheme.Light -> stringResource(R.string.v4_mascot_picker_light)
+                                MascotTheme.Dark -> stringResource(R.string.v4_mascot_picker_dark)
                             }, style = LexiType.label)
                         }
                     }
                 }
             }
-            if (error) Text("Сақтау мүмкін болмады. Қайталап көріңіз.", Modifier.padding(16.dp))
-            LexiPrimaryButton("Таңдауды сақтау", { onConfirm(choice) }, Modifier.padding(24.dp),
+            if (error) Text(stringResource(R.string.v4_mascot_picker_failure), Modifier.padding(16.dp))
+            LexiPrimaryButton(stringResource(R.string.v4_mascot_picker_save), { onConfirm(choice) }, Modifier.padding(24.dp),
                 enabled = !saving && !pager.isScrollInProgress, loading = saving,
                 fill = palette.ink, foreground = palette.background)
         }

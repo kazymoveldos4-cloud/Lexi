@@ -9,7 +9,7 @@ enum class AuthStep { Login, Register, Forgot, Verify, Reset }
 
 data class AuthUiState(
     val step: AuthStep = AuthStep.Login,
-    val notice: String? = null,
+    val notice: Int? = null,
     val email: String = "",
     val loading: Boolean = false,
     val validation: ValidationError? = null,

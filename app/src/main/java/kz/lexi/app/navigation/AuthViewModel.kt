@@ -1,5 +1,7 @@
 package kz.lexi.app.navigation
 
+import kz.lexi.app.R
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,14 +54,14 @@ internal class AuthViewModel @Inject constructor(private val auth: AuthRepositor
                 if (!mutable.value.loading) return@launch
                 mutable.value = when {
                     error == AuthenticationError.FORBIDDEN && action is AuthUiAction.SignIn ->
-                        next.copy(step = AuthStep.Verify, notice = "Электрондық поштаңызды растаңыз.")
+                        next.copy(step = AuthStep.Verify, notice = R.string.v4_auth_view_model_confirm)
                     error != null -> old.copy(loading = false, error = error, notice = null)
                     action is AuthUiAction.SignUp || action == AuthUiAction.Resend ->
-                        next.copy(step = AuthStep.Verify, notice = "Хат келсе, растау кодын енгізіңіз.")
+                        next.copy(step = AuthStep.Verify, notice = R.string.v4_auth_view_model_verification)
                     action == AuthUiAction.SendRecovery ->
-                        next.copy(step = AuthStep.Reset, notice = "Хат келсе, кодты және жаңа құпиясөзді енгізіңіз.")
+                        next.copy(step = AuthStep.Reset, notice = R.string.v4_auth_view_model_recovery)
                     action is AuthUiAction.Reset ->
-                        next.copy(notice = "Құпиясөз өзгертілді. Қайта кіріңіз.")
+                        next.copy(notice = R.string.v4_auth_view_model_changed)
                     else -> AuthUiState()
                 }
             } finally {

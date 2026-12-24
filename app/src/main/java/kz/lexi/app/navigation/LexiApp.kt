@@ -46,7 +46,8 @@ internal fun LexiApp(models: ScreenModels) {
 private data class Tab(val route: MainTab, val label: Int, val sticker: Sticker)
 private val tabs = listOf(
     Tab(Home, R.string.home_tab, Sticker.Speech),
-    Tab(Dictionary, R.string.dictionary, Sticker.Book),
+    Tab(Dictionary, R.string.library_tab, Sticker.Book),
+    Tab(StudyHub, R.string.study_tab, Sticker.Pencil),
     Tab(Statistics, R.string.statistics, Sticker.Star),
     Tab(Profile, R.string.profile, Sticker.Owl),
 )
@@ -111,7 +112,8 @@ internal fun LexiHost(
     key(identity?.owner ?: root, identity?.epoch) {
         val nav = rememberNavController()
         var finalReaction by remember { mutableStateOf<kz.lexi.core.model.ReviewRating?>(null) }
-        Scaffold(
+        kz.lexi.core.designsystem.LexiScaffold(
+            choice = (root as? Root.Main)?.companion ?: MascotChoice(),
             contentWindowInsets = if (root == Root.Startup) WindowInsets(0, 0, 0, 0)
                 else ScaffoldDefaults.contentWindowInsets,
             bottomBar = { Tabs(nav, root) },
@@ -120,8 +122,8 @@ internal fun LexiHost(
                 when (root) {
                     Root.Startup -> navigation<StartupGraph>(
                         startDestination = Welcome,
-                        enterTransition = { fadeIn(tween(LexiMotion.Screen)) },
-                        exitTransition = { fadeOut(tween(LexiMotion.Screen)) },
+                        enterTransition = { fadeIn(tween(LexiMotion.Tab)) },
+                        exitTransition = { fadeOut(tween(LexiMotion.Tab)) },
                     ) {
                         composable<Welcome> { source ->
                             LexiWelcomeScreen { nav.open(source, Onboarding) }
@@ -140,8 +142,8 @@ internal fun LexiHost(
                         val account = sessionSource?.let { ScreenSession(root.session, it.state) }
                         navigation<MainGraph>(
                             startDestination = Home,
-                            enterTransition = { fadeIn(tween(LexiMotion.Screen)) },
-                            exitTransition = { fadeOut(tween(LexiMotion.Screen)) },
+                            enterTransition = { fadeIn(tween(LexiMotion.Tab)) },
+                            exitTransition = { fadeOut(tween(LexiMotion.Tab)) },
                         ) {
                             composable<Home> { source ->
                                 val search = { nav.open(source, Search) }
@@ -216,6 +218,9 @@ internal fun LexiHost(
                                 else DetailsScreen(viewModel { WordDetailsViewModel(checkNotNull(account),
                                     createSavedStateHandle(), models) }) { if (nav.active(source)) nav.popBackStack() }
                             }
+                            composable<StudyHub> { source ->
+                                StudyLanding(root.study.localName()) { nav.open(source, Learning(root.study.code)) }
+                            }
                             composable<Statistics> { source ->
                                 if (models == null) Placeholder(R.string.statistics)
                                 else StatsScreen(viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
@@ -224,7 +229,7 @@ internal fun LexiHost(
                             composable<Profile> { source ->
                                 if (models != null) ProfileScreen(viewModel {
                                     ProfileViewModel(checkNotNull(account), models.users, models, logout)
-                                }, root) { nav.open(source, Settings) }
+                                }, root, { nav.open(source, CompanionPicker) }) { nav.open(source, Settings) }
                                 else Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
                                     if (root.session.offline) Text(stringResource(R.string.offline_mode))
