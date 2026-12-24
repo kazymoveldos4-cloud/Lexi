@@ -76,6 +76,7 @@ fun LexiTextField(
     enabled: Boolean = true, errorMessage: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     transformation: VisualTransformation = VisualTransformation.None,
+    placeholder: String? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier) {
@@ -88,6 +89,7 @@ fun LexiTextField(
                 if (errorMessage != null) error(errorMessage)
             },
             visualTransformation = transformation, keyboardOptions = keyboardOptions,
+            placeholder = placeholder?.let { hint -> { Text(hint, color = LexiColors.supporting) } },
             trailingIcon = trailing, shape = LexiShapes.card, textStyle = LexiType.body,
             isError = errorMessage != null,
             colors = TextFieldDefaults.colors(
@@ -131,13 +133,16 @@ fun LexiCard(
 }
 
 @Composable
-fun LexiProgressBar(progress: Float, description: String, modifier: Modifier = Modifier) {
+fun LexiProgressBar(
+    progress: Float, description: String, modifier: Modifier = Modifier,
+    track: Color = LexiColors.selected,
+) {
     val target = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     val amount by animateFloatAsState(target, tween(LexiMotion.Micro))
     LinearProgressIndicator(
         progress = { amount },
         modifier = modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description },
-        color = LexiColors.action, trackColor = LexiColors.selected, gapSize = 0.dp, drawStopIndicator = {},
+        color = LexiColors.action, trackColor = track, gapSize = 0.dp, drawStopIndicator = {},
     )
 }
 

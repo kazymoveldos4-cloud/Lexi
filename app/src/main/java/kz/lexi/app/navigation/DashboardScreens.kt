@@ -12,6 +12,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kz.lexi.app.R
+import kz.lexi.feature.home.HomeContent
 import kz.lexi.core.common.*
 import kz.lexi.core.model.*
 import kz.lexi.core.presentation.*
@@ -35,21 +36,22 @@ private fun Daily(day: DailyStats?, goal: Int?, total: Long?) {
 internal fun HomeScreen(vm: HomeViewModel, search: () -> Unit, learn: (Language) -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm, vm::refresh)
-    Page(R.string.home) {
-        if (state.loading) CircularProgressIndicator()
-        state.profile?.let { Text(it.displayName, style = MaterialTheme.typography.headlineSmall) }
-        if (state.offline) Text(stringResource(R.string.offline_mode))
-        Daily(state.dailyStats, state.dailyGoal, state.totalXp)
-        state.dueWordsCount?.let { Text(stringResource(R.string.due_summary, it, state.newWords)) }
-        Failure(state.error, vm::refresh)
-        Action(R.string.search, search)
-        if (state.canLearn) {
-            Text(stringResource(R.string.learning))
-            (state.activeLanguage?.let { listOf(it) } ?: Language.studyLanguages).forEach { lang ->
-                Action(labels.getValue(lang)) { learn(lang) }
+    var choose by remember { mutableStateOf(false) }
+    HomeContent(state, search, start = {
+        val only = state.available.singleOrNull()
+        if (only != null) learn(only) else choose = true
+    }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })
+    if (choose) AlertDialog(onDismissRequest = { choose = false },
+        title = { Text("Оқу тілін таңдаңыз") },
+        text = {
+            Column {
+                state.available.forEach { language ->
+                    TextButton(onClick = { choose = false; learn(language) }) {
+                        Text(stringResource(labels.getValue(language)))
+                    }
+                }
             }
-        } else if (!state.loading && state.error == null) Text(stringResource(R.string.no_cards))
-    }
+        }, confirmButton = { TextButton(onClick = { choose = false }) { Text("Бас тарту") } })
 }
 
 @Composable

@@ -13,7 +13,7 @@ import kz.lexi.feature.home.*
 import kz.lexi.feature.statistics.*
 import kz.lexi.feature.profile.*
 
-private fun ticks(clock: ClockProvider) = flow {
+internal fun ticks(clock: ClockProvider) = flow {
     while (currentCoroutineContext().isActive) {
         val now = clock.now()
         emit(now)
@@ -37,7 +37,12 @@ internal class HomeViewModel(
                     combine(ObserveDailyStatsUseCase(stats)(owner, now.atZone(zone).toLocalDate(), zone),
                         stats.vocabulary(owner, now), ObserveTotalXpUseCase(stats)(owner)) { day, words, xp ->
                         val active = learning.active(owner).get()
-                        HomeUiState(loading = false, totalXp = xp, newWords = words.total - words.reviewed,
+                        val available = when {
+                            active != null -> listOf(active.language)
+                            words.due == 0L -> emptyList()
+                            else -> Language.studyLanguages.filter { stats.vocabulary(owner, now, it).first().due > 0 }
+                        }
+                        HomeUiState(available = available, loading = false, totalXp = xp, newWords = words.total - words.reviewed,
                             activeLanguage = active?.language, canLearn = active != null || words.due > 0,
                             dailyStats = day, dailyGoal = prefs.dailyReviewGoal, dueWordsCount = words.due.toInt())
                     }

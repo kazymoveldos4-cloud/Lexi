@@ -133,7 +133,11 @@ internal fun LexiHost(
                     }
                     is Root.Main -> {
                         val account = sessionSource?.let { ScreenSession(root.session, it.state) }
-                        navigation<MainGraph>(startDestination = Home) {
+                        navigation<MainGraph>(
+                            startDestination = Home,
+                            enterTransition = { fadeIn(tween(LexiMotion.Screen)) },
+                            exitTransition = { fadeOut(tween(LexiMotion.Screen)) },
+                        ) {
                             composable<Home> { source ->
                                 val search = { nav.open(source, Search) }
                                 val learn: (Language) -> Unit = { nav.open(source, Learning(it.code)) }
@@ -148,12 +152,39 @@ internal fun LexiHost(
                                 }
                                 if (models == null) dictionary(search, details)
                                 else DictionaryScreen(viewModel { DictionaryViewModel(checkNotNull(account), models.words,
-                                    models.clock, models.ids) }, root.study, search, details)
+                                    models.clock, models.ids, models.statistics, models.learning) }, root.study, search, details)
                             }
-                            composable<Search> {
+                            composable<Search> { source ->
                                 if (models == null) Placeholder(R.string.search)
-                                else SearchScreen(viewModel { SearchViewModel(checkNotNull(account), models.dictionary,
-                                    models.words, models.clock, models.ids, root.study) })
+                                else {
+                                    val vm = viewModel<SearchViewModel> {
+                                        SearchViewModel(checkNotNull(account), models.dictionary,
+                                            models.words, models.clock, models.ids, root.study)
+                                    }
+                                    SearchScreen(vm, back = { if (nav.active(source)) nav.popBackStack() }) { index ->
+                                        vm.clearOutcome()
+                                        nav.open(source, LookupDetails(index))
+                                    }
+                                }
+                            }
+                            composable<LookupDetails> { source ->
+                                val parent = remember(source) { nav.getBackStackEntry<Search>() }
+                                if (models != null) {
+                                    val vm = viewModel<SearchViewModel>(viewModelStoreOwner = parent) {
+                                        SearchViewModel(checkNotNull(account), models.dictionary,
+                                            models.words, models.clock, models.ids, root.study)
+                                    }
+                                    LookupScreen(vm, source.toRoute<LookupDetails>().index,
+                                        back = { if (nav.active(source)) nav.popBackStack() },
+                                        dictionary = {
+                                            if (nav.active(source) && !nav.popBackStack<Dictionary>(false)) {
+                                                nav.navigate(Dictionary) {
+                                                    popUpTo<Search> { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        })
+                                }
                             }
                             composable<WordDetails> { source ->
                                 val id = validId(source.toRoute<WordDetails>().wordId)
