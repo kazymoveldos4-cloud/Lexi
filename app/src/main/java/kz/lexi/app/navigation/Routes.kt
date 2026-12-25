@@ -5,12 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kz.lexi.core.model.Language
 
-@Serializable internal data object StartupGraph
 @Serializable internal data object AuthGraph
 @Serializable internal data object MainGraph
 @Serializable internal data object LearningGraph
 
-@Serializable internal data object Welcome
 @Serializable internal data object Onboarding
 @Serializable internal data object SignIn
 @Serializable internal data object SignUp
@@ -43,20 +41,23 @@ internal interface SessionSource {
 
 internal sealed interface Root {
     data object Loading : Root
-    data object Startup : Root
     data object Auth : Root
+    data class Setup(val session: AuthState.Confirmed) : Root
     data class Main(val session: AuthState.Confirmed, val study: Language = Language.ENGLISH,
                     val companion: kz.lexi.core.designsystem.MascotChoice = kz.lexi.core.designsystem.MascotChoice()) : Root
 }
 
-internal fun rootFor(ready: Boolean, onboarded: Boolean, auth: AuthState): Root = when {
+internal fun rootFor(ready: Boolean, auth: AuthState, completed: Boolean = false): Root = when {
     !ready || auth == AuthState.Checking -> Root.Loading
     auth is AuthState.Confirmed -> {
         val nil = UUID(0, 0)
-        if (auth.owner == nil || auth.epoch == nil) Root.Auth else Root.Main(auth)
+        when {
+            auth.owner == nil || auth.epoch == nil -> Root.Auth
+            completed -> Root.Main(auth)
+            else -> Root.Setup(auth)
+        }
     }
-    onboarded || auth == AuthState.LoggedOut -> Root.Auth
-    else -> Root.Startup
+    else -> Root.Auth
 }
 
 internal fun validId(raw: String): UUID? {

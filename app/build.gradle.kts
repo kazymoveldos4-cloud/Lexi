@@ -41,7 +41,12 @@ android {
     buildTypes {
         debug {
             if (providers.gradleProperty("lexiIsolatedTests").orNull == "true") {
-                applicationIdSuffix = if (providers.gradleProperty("lexiPlanTests").isPresent) ".plan.instrumentation" else ".instrumentation"
+                applicationIdSuffix = when {
+                    providers.gradleProperty("lexiAuthFirstTests").orNull == "ci" -> ".authfirst.ci.instrumentation"
+                    providers.gradleProperty("lexiAuthFirstTests").isPresent -> ".authfirst.instrumentation"
+                    providers.gradleProperty("lexiPlanTests").isPresent -> ".plan.instrumentation"
+                    else -> ".instrumentation"
+                }
             }
         }
         release {

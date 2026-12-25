@@ -5,12 +5,10 @@ import androidx.datastore.preferences.core.*
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kz.lexi.core.designsystem.MascotChoice
-import kz.lexi.core.model.Language
+import kz.lexi.core.designsystem.MascotType
+import kz.lexi.core.designsystem.MascotTheme
 import kz.lexi.feature.onboarding.*
 
-internal val guestDraft = stringPreferencesKey("plan_guest_v1")
-internal val pendingPlan = booleanPreferencesKey("plan_waiting_for_auth")
-internal val returning = booleanPreferencesKey("known_installation")
 private fun plan(owner: UUID) = stringPreferencesKey("learning_v1_$owner")
 private fun study(owner: UUID) = stringPreferencesKey("study_$owner")
 private fun companion(owner: UUID) = stringPreferencesKey("companion_v4_$owner")
@@ -25,58 +23,45 @@ private fun MutablePreferences.commitPlan(owner: UUID, draft: OnboardingDraft) {
     remove(editing(owner))
 }
 
-// Confirmed UUID only. One DataStore transaction publishes the plan and clears the guest record.
-internal suspend fun DataStore<Preferences>.attachPlan(owner: UUID, current: () -> Boolean) {
-    require(owner != UUID(0, 0))
-    edit { prefs ->
-        if (!current()) return@edit
-        // Adopt a pre-V4 installation preference once. Never use it as a shared default.
-        if (prefs[returning] != true && prefs[study(owner)] == null && prefs[pendingPlan] != true) {
-            prefs[languageKey]?.let(::studyLanguage)?.let { prefs[study(owner)] = it.code }
-        }
-        val draft = OnboardingDraft.decode(prefs[guestDraft])
-        if (prefs[pendingPlan] == true && draft?.step == OnboardingStep.Plan && draft.ready) {
-            if (prefs[plan(owner)] == null && prefs[study(owner)] == null && prefs[companion(owner)] == null) {
-                prefs.commitPlan(owner, draft)
-            } else if (prefs[editing(owner)] == null && prefs[plan(owner)] == null) {
-                // Existing settings win. Review the imported answers explicitly from Profile.
-                prefs[editing(owner)] = draft.copy(step = OnboardingStep.Language).encode()
-            }
-            prefs.remove(guestDraft)
-            prefs.remove(pendingPlan)
-        }
-        prefs[returning] = true
-    }
+internal fun Preferences.completedPlan(owner: UUID): Boolean {
+    val draft = OnboardingDraft.decode(this[plan(owner)]) ?: return false
+    return draft.step == OnboardingStep.Plan && draft.answers.valid
 }
 
 internal class PlanStore(
     private val store: DataStore<Preferences>,
-    private val account: ScreenSession? = null,
-    private val studyLanguage: Language? = null,
-    private val appearance: MascotChoice = MascotChoice(),
+    private val account: ScreenSession,
+    private val editExisting: Boolean = false,
 ) : OnboardingRepository {
     override suspend fun load(): OnboardingDraft? {
         val prefs = store.data.first()
-        val owner = account?.key?.owner ?: return OnboardingDraft.decode(prefs[guestDraft])
         if (!account.valid()) return null
+        val owner = account.key.owner
         OnboardingDraft.decode(prefs[editing(owner)])?.let { return it }
         val base = OnboardingDraft.decode(prefs[plan(owner)])?.answers ?: LearningPreferences()
-        return OnboardingDraft(answers = base.copy(language = studyLanguage, choice = appearance))
+        val parts = prefs[companion(owner)]?.split('/')
+        val choice = MascotChoice(
+            MascotType.entries.find { it.name == parts?.getOrNull(0) } ?: base.choice.type,
+            MascotTheme.entries.find { it.name == parts?.getOrNull(1) } ?: base.choice.theme,
+        )
+        return OnboardingDraft(answers = base.copy(
+            language = prefs[study(owner)]?.let(::studyLanguage) ?: base.language, choice = choice))
     }
 
     override suspend fun save(draft: OnboardingDraft, submit: Boolean): Boolean {
-        if (submit && (!draft.ready || draft.step != OnboardingStep.Plan)) return false
+        if (!account.valid() || OnboardingDraft.decode(draft.encode()) != draft) return false
+        if (submit && (draft.step != OnboardingStep.Plan || !draft.answers.valid)) return false
         var accepted = false
         store.edit { prefs ->
-            if (account == null) {
-                if (prefs[returning] == true || prefs[pendingPlan] == true) return@edit
-                prefs[guestDraft] = draft.encode()
-                if (submit) prefs[pendingPlan] = true
-            } else {
-                if (!account.valid()) return@edit
-                val owner = account.key.owner
-                if (submit) prefs.commitPlan(owner, draft) else prefs[editing(owner)] = draft.encode()
+            if (!account.valid()) return@edit
+            val owner = account.key.owner
+            val complete = prefs.completedPlan(owner)
+            if (complete != editExisting) {
+                // A queued first-run event cannot revert or replace a published plan.
+                accepted = complete && submit && prefs[plan(owner)] == draft.encode()
+                return@edit
             }
+            if (submit) prefs.commitPlan(owner, draft) else prefs[editing(owner)] = draft.encode()
             accepted = true
         }
         return accepted

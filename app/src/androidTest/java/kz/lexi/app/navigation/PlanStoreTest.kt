@@ -33,40 +33,56 @@ class PlanStoreTest {
         }
     }
 
-    @Test fun offlineGuestThenConfirmedAccount() = isolated { store ->
-        val guest = PlanStore(store)
-        assertTrue(guest.save(plan.copy(step = OnboardingStep.Time), false))
-        assertEquals(OnboardingStep.Time, PlanStore(store).load()?.step)
-        assertFalse(guest.save(OnboardingDraft(), true))
-        assertTrue(guest.save(plan, true))
-        store.attachPlan(a.owner) { false }
-        assertEquals(plan, guest.load())
-        repeat(2) { store.attachPlan(a.owner) { true } }
-        assertNull(guest.load())
+    @Test fun offlineDraftSurvivesReopenLogoutAndAccountChange() = isolated { store ->
+        val session = ScreenSession(a, active)
+        val draft = plan.copy(step = OnboardingStep.Time)
+        active.value = a.copy(offline = true)
+        assertTrue(PlanStore(store, session).save(draft, false))
+        assertFalse(store.data.first().completedPlan(a.owner))
+        active.value = AuthState.LoggedOut
+        assertNull(PlanStore(store, session).load())
+        assertFalse(PlanStore(store, session).save(plan, true))
+        active.value = b
+        val other = PlanStore(store, ScreenSession(b, active))
+        assertEquals(OnboardingDraft(), other.load())
+        val next = a.copy(epoch = UUID.randomUUID(), offline = true)
+        active.value = next
+        assertFalse(PlanStore(store, session).save(plan, true))
+        val resumed = PlanStore(store, ScreenSession(next, active))
+        assertEquals(draft, resumed.load())
+        assertFalse(resumed.save(draft, true))
+        assertTrue(resumed.save(plan, true))
+        assertTrue(resumed.save(plan, true))
+        assertFalse(resumed.save(plan.copy(answers = plan.answers.copy(time = DailyStudyDuration.Thirty)), true))
+        assertFalse(resumed.save(draft, false))
+        assertTrue(store.data.first().completedPlan(a.owner))
+        assertFalse(store.data.first().completedPlan(b.owner))
         assertEquals(choice, MascotPreferences(store).observe(a.owner).first())
         assertEquals("es", store.data.first()[stringPreferencesKey("study_${a.owner}")])
-        val editor = PlanStore(store, ScreenSession(a, active), Language.SPANISH, choice)
-        assertEquals(plan.answers, editor.load()?.answers)
-        assertTrue(editor.save(plan.copy(answers = plan.answers.copy(time = DailyStudyDuration.Thirty)), true))
-        assertEquals(DailyStudyDuration.Thirty, editor.load()?.answers?.time)
-        active.value = b
-        assertFalse(editor.save(plan, true))
-        assertNull(editor.load())
-        assertEquals(LearningPreferences(), PlanStore(store, ScreenSession(b, active)).load()?.answers)
-        assertEquals(MascotChoice(), MascotPreferences(store).observe(b.owner).first())
+        assertNull(store.data.first()[stringPreferencesKey("learning_edit_v1_${a.owner}")])
     }
 
-    @Test fun returningAccountRetainsExistingPreferences() = isolated { store ->
-        val existing = MascotChoice(MascotType.Sunny, MascotTheme.Light)
-        val study = stringPreferencesKey("study_${a.owner}")
-        store.edit { it[study] = "de" }
-        assertTrue(MascotPreferences(store).save(ScreenSession(a, active), existing))
-        assertTrue(PlanStore(store).save(plan, true))
-        store.attachPlan(a.owner) { true }
-        assertEquals(existing, MascotPreferences(store).observe(a.owner).first())
-        assertEquals("de", store.data.first()[study])
-        assertNull(store.data.first()[pendingPlan])
-        assertTrue(store.data.first()[returning] == true)
-        assertFalse(PlanStore(store).save(plan, true))
+    @Test fun oldPublishedPlanSkipsSetupAndProfileCanEditIt() = isolated { store ->
+        store.edit { it[stringPreferencesKey("learning_v1_${a.owner}")] = plan.encode() }
+        assertTrue(store.data.first().completedPlan(a.owner))
+        val editor = PlanStore(store, ScreenSession(a, active), editExisting = true)
+        assertEquals(plan.answers, editor.load()?.answers)
+        val revised = plan.copy(answers = plan.answers.copy(time = DailyStudyDuration.Thirty))
+        assertTrue(editor.save(revised, true))
+        assertEquals(revised.answers, editor.load()?.answers)
+        assertTrue(store.data.first().completedPlan(a.owner))
+    }
+
+    @Test fun legacyGuestAndInstallationFlagsNeverAuthorizeOrIdentifyAnOwner() = isolated { store ->
+        val guest = stringPreferencesKey("plan_guest_v1")
+        store.edit {
+            it[guest] = plan.encode()
+            it[booleanPreferencesKey("plan_waiting_for_auth")] = true
+            it[booleanPreferencesKey("known_installation")] = true
+            it[stringPreferencesKey("onboarding_language")] = "de"
+        }
+        assertFalse(store.data.first().completedPlan(a.owner))
+        assertEquals(OnboardingDraft(), PlanStore(store, ScreenSession(a, active)).load())
+        assertEquals(plan.encode(), store.data.first()[guest])
     }
 }

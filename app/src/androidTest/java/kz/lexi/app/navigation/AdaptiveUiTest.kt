@@ -35,7 +35,7 @@ class AdaptiveUiTest {
 
     @Test fun protectedTabsAndStudyEntry() {
         val root = Root.Main(AuthState.Confirmed(owner, UUID.randomUUID()))
-        ui.setContent { LexiHost(root, {}) }
+        ui.setContent { LexiHost(root) }
         for (i in listOf(1, 3, 4, 0, 2)) {
             val tab = ui.onNode(hasText(tabs[i].label) and isSelectable())
             tab.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()

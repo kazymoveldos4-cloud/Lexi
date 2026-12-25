@@ -97,8 +97,12 @@ class SessionTest : AuthRemote, SessionVault, LocalAccounts {
         assertEquals(owner, manager.active.value?.user?.id)
     }
 
-    @Test fun immediateSignupAndRestart() = runBlocking {
-        auth.signUp(email, password)
+    @Test fun immediateSignupCannotBypassOtp() = runBlocking {
+        assertTrue(auth.signUp(email, password) is AppResult.Failure)
+        assertNull(manager.active.value)
+        assertNull(saved)
+        assertTrue(known.isEmpty())
+        assertTrue(auth.confirmEmail(email, "123456") is AppResult.Success)
         val restart = restart()
         restart.restore()
         assertEquals(owner, restart.active.value?.user?.id)

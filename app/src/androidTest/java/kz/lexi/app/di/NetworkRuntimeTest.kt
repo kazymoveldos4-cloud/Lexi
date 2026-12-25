@@ -22,52 +22,21 @@ class NetworkRuntimeTest {
         @GET suspend fun load(@Url url: String): Response<List<String>>
     }
 
-    @Test fun launchRespectsExistingOnboarding() {
-        val app = ui.activity.application
-        val onboarded = java.io.File(app.filesDir, "datastore/lexi_startup.preferences_pb").exists()
-        val hasSession = java.io.File(app.noBackupFilesDir, "lexi-session-v1").exists()
-        if (onboarded || hasSession) {
-            val expected = app.getString(if (hasSession) R.string.home else R.string.sign_in)
-            ui.waitUntil(30_000) { ui.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
-            ui.onAllNodesWithText(expected).onFirst().assertIsDisplayed()
-            return
-        }
-        val next = ui.activity.getString(kz.lexi.feature.onboarding.R.string.start)
-        ui.waitUntil(10_000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(next).performScrollTo().assertIsDisplayed().performClick()
-        ui.onNodeWithText("English").performScrollTo().assertIsDisplayed()
+    @Test fun signedOutLaunchOpensLoginDirectly() {
+        ui.waitUntil(15_000) { ui.onAllNodesWithText("Қош келдің!").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Кіру").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Бастау").assertDoesNotExist()
+        ui.onNodeWithText("English").assertDoesNotExist()
     }
 
     @Test fun signupStepAndEmailSurviveRecreation() {
         val app = ui.activity.application
-        // This test may complete onboarding only in the dedicated instrumentation package.
+        // Only type into the dedicated test installation.
         org.junit.Assume.assumeTrue(app.packageName.endsWith(".instrumentation"))
         fun has(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         fun tap(text: String) {
             ui.onNodeWithText(text).performScrollTo().performClick()
             ui.waitForIdle()
-        }
-        ui.waitUntil(15_000) { has("Бастау") || has("Қош келдің!") }
-        if (has("Бастау")) {
-            tap("Бастау")
-            tap("Español")
-            ui.activityRule.scenario.recreate()
-            ui.waitUntil(15_000) { has("Español") }
-            ui.onNodeWithText("Español").assertIsSelected()
-            tap("Жалғастыру")
-            tap("Білмеймін")
-            tap("Жалғастыру")
-            tap("Оқу")
-            tap("Жалғастыру")
-            tap("Музыка")
-            tap("Спорт")
-            tap("Жалғастыру")
-            tap("10 минут")
-            tap("Жалғастыру")
-            tap("Жалғастыру")
-            tap("Қараңғы")
-            tap("Жалғастыру")
-            tap("Оқуды бастау")
         }
         ui.waitUntil(15_000) { has("Қош келдің!") }
         tap("Тіркелу")

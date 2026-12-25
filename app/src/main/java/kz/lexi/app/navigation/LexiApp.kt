@@ -18,7 +18,6 @@ import androidx.navigation.*
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.*
 import java.util.UUID
-import kz.lexi.feature.onboarding.LexiWelcomeScreen
 import kz.lexi.core.designsystem.LexiMotion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,9 +36,10 @@ internal fun LexiApp(models: ScreenModels) {
         Page(R.string.loading) { CircularProgressIndicator() }
     } else {
         val form: AuthViewModel = viewModel()
-        LaunchedEffect(root) { if (root is Root.Main) form.clearForm() }
+        LaunchedEffect(root) { if (root is Root.Main || root is Root.Setup) form.clearForm() }
         val state by form.state.collectAsStateWithLifecycle()
-        LexiHost(root, { vm.complete() }, startup = vm, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm, saveCompanion = vm::selectCompanion)
+        val setup = (root as? Root.Setup)?.let { vm.plans(ScreenSession(it.session, vm.state)) }
+        LexiHost(root, startup = vm, setupRepository = setup, form = state, send = form::submit, logout = vm::logout, models = models, sessionSource = vm, saveCompanion = vm::selectCompanion)
     }
 }
 
@@ -86,12 +86,12 @@ private fun Tabs(nav: NavHostController, root: Root) {
 @Composable
 internal fun LexiHost(
     root: Root,
-    complete: (Language) -> Unit,
     form: AuthUiState = AuthUiState(),
     send: (AuthUiAction) -> Unit = { it.wipe() },
     logout: (UUID) -> Unit = {},
     models: ScreenModels? = null,
     startup: StartupViewModel? = null,
+    setupRepository: kz.lexi.feature.onboarding.OnboardingRepository? = null,
     sessionSource: SessionSource? = null,
     saveCompanion: suspend (ScreenSession, MascotChoice) -> Boolean = { _, _ -> false },
     dictionary: @Composable (() -> Unit, (UUID) -> Unit) -> Unit = { search, _ ->
@@ -103,39 +103,41 @@ internal fun LexiHost(
 ) {
     val currentForm by androidx.compose.runtime.rememberUpdatedState(form)
     val start: Any = when (root) {
-        Root.Startup -> StartupGraph
         Root.Auth -> AuthGraph
+        is Root.Setup -> Onboarding
         is Root.Main -> MainGraph
         Root.Loading -> return
     }
     // Discard the entire controller, including saved tabs, at a session boundary.
-    val identity = (root as? Root.Main)?.session
-    key(identity?.owner ?: root, identity?.epoch) {
+    val identity = (root as? Root.Main)?.session ?: (root as? Root.Setup)?.session
+    key(start, identity?.owner, identity?.epoch) {
         val nav = rememberNavController()
         var finalReaction by remember { mutableStateOf<kz.lexi.core.model.ReviewRating?>(null) }
         kz.lexi.core.designsystem.LexiScaffold(
             choice = (root as? Root.Main)?.companion ?: MascotChoice(),
-            contentWindowInsets = if (root == Root.Startup) WindowInsets(0, 0, 0, 0)
-                else ScaffoldDefaults.contentWindowInsets,
+            contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             bottomBar = { Tabs(nav, root) },
         ) { padding ->
             NavHost(nav, startDestination = start, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 when (root) {
-                    Root.Startup -> navigation<StartupGraph>(
-                        startDestination = if (startup?.resumeDraft == true) Onboarding else Welcome,
-                        enterTransition = { fadeIn(tween(LexiMotion.Tab)) },
-                        exitTransition = { fadeOut(tween(LexiMotion.Tab)) },
-                    ) {
-                        composable<Welcome> { source ->
-                            LexiWelcomeScreen(onLogin = { startup?.complete() }) { nav.open(source, Onboarding) }
+                    is Root.Setup -> composable<Onboarding> {
+                        val account = sessionSource?.let { ScreenSession(root.session, it.state) }
+                        var confirm by remember { mutableStateOf(false) }
+                        Column(Modifier.fillMaxSize()) {
+                            TextButton({ confirm = true }, Modifier.align(androidx.compose.ui.Alignment.End)) {
+                                Text(stringResource(R.string.logout))
+                            }
+                            OnboardingRoute(setupRepository, { confirm = true }) {
+                                // Only the committed DataStore record can open Main.
+                            }
                         }
-                        composable<Onboarding> { source ->
-                            OnboardingRoute(startup?.plans(), {
-                                if (nav.active(source) && !nav.popBackStack<Welcome>(false)) {
-                                    nav.navigate(Welcome) { popUpTo<Onboarding> { inclusive = true } }
-                                }
-                            }, onComplete = complete)
-                        }
+                        if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                            title = { Text(stringResource(R.string.setup_logout)) },
+                            confirmButton = { TextButton({
+                                confirm = false
+                                if (account?.valid() != false) logout(root.session.owner)
+                            }) { Text(stringResource(R.string.logout)) } },
+                            dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } })
                     }
                     Root.Auth -> navigation<AuthGraph>(startDestination = SignIn) {
                         composable<SignIn> {
@@ -161,7 +163,7 @@ internal fun LexiHost(
                             }
                             composable<EditPlan> { source ->
                                 val back = { if (nav.active(source)) nav.popBackStack(); Unit }
-                                OnboardingRoute(startup?.plans(account, root), back, true) { back() }
+                                OnboardingRoute(startup?.plans(checkNotNull(account), editing = true), back, true) { back() }
                             }
                             composable<CompanionPicker> { source ->
                                 val scope = rememberCoroutineScope()

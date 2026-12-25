@@ -28,4 +28,5 @@
     <string name="study_deck">Сөз карточкалары</string>
     <string name="study_hint">Сөзді еске түсіріп, жауабыңды тексер. Бағаңа қарай келесі қайталау уақыты белгіленеді.</string>
     <string name="study_begin">Қайталауды бастау</string>
+    <string name="setup_logout">Аккаунттан шығасыз ба? Жауаптарыңыз сақталады.</string>
 </resources>

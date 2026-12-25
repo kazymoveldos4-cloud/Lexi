@@ -13,7 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import kz.lexi.core.common.NetworkError
 import kz.lexi.core.designsystem.LexiTheme
-import kz.lexi.core.model.Language
+import java.util.UUID
+import kz.lexi.feature.onboarding.OnboardingRepository
+import kz.lexi.feature.onboarding.OnboardingDraft
 import kz.lexi.feature.auth.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -60,11 +62,11 @@ class EntryScreensTest {
         ui.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
                 Box(Modifier.size(320.dp, 520.dp)) {
-                    LexiHost(Root.Startup, {})
+                    val session = remember { AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()) }
+                    LexiHost(Root.Setup(session))
                 }
             }
         }
-        tap("Бастау")
         tap("English")
         tap("Жалғастыру")
         tap("Білмеймін")
@@ -79,33 +81,33 @@ class EntryScreensTest {
     }
 
     @Test fun entryFlowAndAuthStates() {
-        var root by mutableStateOf<Root>(Root.Startup)
+        var root by mutableStateOf<Root>(Root.Auth)
         var form by mutableStateOf(AuthUiState())
-        var language: Language? = null
+        val session = AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID())
+        val plans = object : OnboardingRepository {
+            override suspend fun load(): OnboardingDraft? = null
+            override suspend fun save(draft: OnboardingDraft, submit: Boolean): Boolean {
+                if (submit && draft.ready) root = Root.Main(session)
+                return true
+            }
+        }
         var submitted = false
         val digits = CharArray(8) { ('0'..'9').random() }
         ui.setContent {
             LexiTheme {
-                LexiHost(root, { language = it; root = Root.Auth }, form, { action ->
+                LexiHost(root, form, { action ->
                     when (action) {
                         is AuthUiAction.Open -> form = AuthUiState(step = action.step)
                         is AuthUiAction.Verify -> submitted = action.code.contentEquals(digits)
                         else -> Unit
                     }
                     action.wipe()
-                })
+                }, setupRepository = plans)
             }
         }
         ui.waitForIdle()
-        capture("welcome")
-        tap("Бастау")
-        for (name in listOf("English", "Deutsch", "Français", "Türkçe", "한국어", "Español", "English")) {
-            tap(name)
-            ui.onNodeWithText(name).assertIsSelected().assertHeightIsAtLeast(48.dp)
-        }
-        capture("onboarding")
-        finishPlan()
-        assertEquals(Language.ENGLISH, language)
+        ui.onNodeWithText("Бастау").assertDoesNotExist()
+        ui.onNodeWithText("English").assertDoesNotExist()
         capture("signin")
         tap("Тіркелу")
         capture("signup")
@@ -131,6 +133,18 @@ class EntryScreensTest {
         ui.onNodeWithContentDescription("Растау коды").performTextInput(digits.concatToString())
         tap("Растау")
         assertTrue(submitted)
+        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.runOnIdle { root = rootFor(true, session) }
+        ui.onNodeWithText("Жалғастыру").assertIsNotEnabled()
+        for (name in listOf("English", "Deutsch", "Français", "Türkçe", "한국어", "Español", "English")) {
+            tap(name)
+            ui.onNodeWithText(name).assertIsSelected().assertHeightIsAtLeast(48.dp)
+        }
+        capture("onboarding")
+        finishPlan()
+        ui.onNodeWithText("Басты").assertExists()
+        ui.onNodeWithText("Оқуды бастау").assertDoesNotExist()
+        ui.onNodeWithText("Растау").assertDoesNotExist()
         digits.fill('\u0000')
     }
 
@@ -143,7 +157,7 @@ class EntryScreensTest {
             )) {
                 LexiTheme {
                     Box(Modifier.size(if (scale == 1f) 650.dp else 320.dp, 540.dp)) {
-                        LexiHost(Root.Auth, {}, form, { action ->
+                        LexiHost(Root.Auth, form, { action ->
                             if (action is AuthUiAction.Open) form = AuthUiState(step = action.step)
                         })
                     }

@@ -20,37 +20,19 @@ class NavigationTest {
     }
 
     @Test fun onboardingAndAuthNeverExposeHome() {
-        var root by mutableStateOf<Root>(Root.Startup)
+        var root by mutableStateOf<Root>(Root.Auth)
         val form = androidx.compose.runtime.mutableStateOf(kz.lexi.feature.auth.AuthUiState())
         ui.setContent {
             LexiTheme {
-                LexiHost(root, { root = Root.Auth }, form = form.value, send = {
+                LexiHost(root, form = form.value, send = {
                     if (it is kz.lexi.feature.auth.AuthUiAction.Open) form.value = form.value.copy(step = it.step)
                 })
             }
         }
-        ui.onNodeWithText("Бастау").performScrollTo().performClick()
+        ui.onNodeWithText("Бастау").assertDoesNotExist()
         ui.waitForIdle()
-        ui.onNodeWithText("Жалғастыру").assertIsNotEnabled()
-        ui.onNodeWithText("English").performScrollTo().performClick().assertIsSelected()
-        fun tapStep(label: String) {
-            ui.onNodeWithText(label).performScrollTo().performClick()
-            ui.waitForIdle()
-        }
-        tapStep("Жалғастыру")
-        tapStep("Білмеймін")
-        tapStep("Жалғастыру")
-        tapStep("Оқу")
-        tapStep("Жалғастыру")
-        tapStep("Музыка")
-        tapStep("Спорт")
-        tapStep("Жалғастыру")
-        tapStep("10 минут")
-        tapStep("Жалғастыру")
-        tapStep("Жалғастыру")
-        tapStep("Қараңғы")
-        tapStep("Жалғастыру")
-        tapStep("Оқуды бастау")
+        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.onNodeWithText("Қош келдің!").assertExists()
         tap(R.string.sign_up)
         text(R.string.sign_up).assertIsDisplayed()
         tap(R.string.sign_in)
@@ -58,10 +40,29 @@ class NavigationTest {
         text(R.string.home).assertDoesNotExist()
     }
 
+    @Test fun exitOrExpiryRemovesUnfinishedSetup() {
+        val session = AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID())
+        var root by mutableStateOf<Root>(Root.Setup(session))
+        ui.setContent { LexiHost(root, logout = { root = Root.Auth }) }
+        ui.onNodeWithText("English").performScrollTo().performClick()
+        ui.onNodeWithText("Жалғастыру").performScrollTo().performClick()
+        ui.onNodeWithText("Білмеймін").assertExists()
+        text(R.string.logout).performClick()
+        ui.onAllNodesWithText(context.getString(R.string.logout)).onLast().performClick()
+        ui.waitForIdle()
+        text(R.string.sign_in).assertExists()
+        ui.onNodeWithText("Білмеймін").assertDoesNotExist()
+        ui.runOnIdle { root = Root.Setup(session.copy(owner = UUID.randomUUID())) }
+        ui.onNodeWithText("English").assertIsNotSelected()
+        ui.runOnIdle { root = rootFor(true, AuthState.LoggedOut) }
+        text(R.string.sign_in).assertExists()
+        ui.onNodeWithText("English").assertDoesNotExist()
+    }
+
     @Test fun accountChangeAndLogoutDiscardProtectedScreens() {
         fun scope() = Root.Main(AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()))
         var root by mutableStateOf<Root>(scope())
-        ui.setContent { LexiTheme { LexiHost(root, {}) } }
+        ui.setContent { LexiTheme { LexiHost(root) } }
         text(R.string.profile).performClick()
         ui.waitForIdle()
         tap(R.string.settings)
@@ -78,7 +79,7 @@ class NavigationTest {
         val root = Root.Main(AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()))
         ui.setContent {
             LexiTheme {
-                LexiHost(root, {}, lesson = { _, finish ->
+                LexiHost(root, lesson = { _, finish ->
                     Page(R.string.learning) {
                         Action(kz.lexi.feature.onboarding.R.string.proceed) { finish(UUID.randomUUID()) }
                     }
