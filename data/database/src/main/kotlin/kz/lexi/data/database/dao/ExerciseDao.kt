@@ -4,9 +4,32 @@ import androidx.room.*
 import java.util.UUID
 import kz.lexi.data.database.entity.*
 
+data class AttemptFact(
+    val word: UUID, val source: String, val translation: String, val language: String,
+    val mode: String, val input: String, val expected: String, val time: Long,
+    val correct: Boolean, val ordinal: Int, val due: java.time.Instant?, val mastery: Int,
+    val question: UUID, val session: UUID, val removed: Boolean
+)
+
 @Dao
 internal interface ExerciseDao {
-    @Query("SELECT * FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch AND status='open' ORDER BY started_at DESC LIMIT 1")
+    @Query("""
+        SELECT q.word_id AS word, w.text AS source, w.translation, w.language, q.mode,
+               a.input, a.expected, a.attempted_at AS time, a.correct, a.ordinal,
+               p.next_review_at AS due, COALESCE(p.mastery_percent,0) AS mastery,
+               q.id AS question, q.session_id AS session, w.deleted_at IS NOT NULL AS removed
+        FROM exercise_attempts a
+        JOIN exercise_questions q ON q.user_id=a.user_id AND q.id=a.question_id
+        JOIN words w ON w.user_id=q.user_id AND w.id=q.word_id
+        LEFT JOIN word_progress p ON p.user_id=w.user_id AND p.word_id=w.id AND p.deleted_at IS NULL
+        WHERE a.user_id=:owner ORDER BY a.attempted_at,a.rowid
+    """)
+    fun facts(owner: UUID): kotlinx.coroutines.flow.Flow<List<AttemptFact>>
+
+    @Query("UPDATE exercise_questions SET mode=:mode WHERE user_id=:owner AND id=:id")
+    suspend fun markMode(owner: UUID, id: UUID, mode: String)
+
+    @Query("SELECT * FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch AND status='open' AND (lesson_id IS NULL OR lesson_id!='notebook') ORDER BY started_at DESC LIMIT 1")
     suspend fun active(owner: UUID, epoch: String): ExerciseSessionEntity?
     @Query("UPDATE exercise_questions SET draft=:value WHERE user_id=:owner AND id=:question AND status='open' AND session_id IN (SELECT id FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch AND status='open')")
     suspend fun draft(owner: UUID, epoch: String, question: UUID, value: String)
@@ -17,6 +40,8 @@ internal interface ExerciseDao {
         WHERE q.session_id=:id AND q.user_id=:owner AND h.deleted_at IS NULL
     """)
     suspend fun earnedXp(owner: UUID, id: UUID): Long
+    @Query("SELECT * FROM exercise_questions WHERE user_id=:owner AND id=:key")
+    suspend fun question(owner: UUID, key: UUID): ExerciseQuestionEntity?
     @Insert suspend fun insert(row: ExerciseSessionEntity)
     @Insert suspend fun insertQuestions(rows: List<ExerciseQuestionEntity>)
     @Insert suspend fun insert(row: ExerciseAttemptEntity)

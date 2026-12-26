@@ -15,6 +15,7 @@ import kz.lexi.core.model.Language
 internal sealed interface MainTab
 @Serializable internal data object Home : MainTab
 @Serializable internal data object Dictionary : MainTab
+@Serializable internal data object Notebook
 @Serializable internal data object StudyHub : MainTab
 @Serializable internal data object Statistics : MainTab
 @Serializable internal data object Profile : MainTab

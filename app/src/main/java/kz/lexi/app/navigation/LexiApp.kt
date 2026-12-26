@@ -160,6 +160,9 @@ internal fun LexiHost(
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
                                     models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion, {
+                                    MistakeBento(viewModel { MistakeNotebookViewModel(checkNotNull(account), models) }) {
+                                        nav.open(source, Notebook)
+                                    }
                                     DailyCards(viewModel { PathViewModel(checkNotNull(account), models) }) {
                                         nav.open(source, LessonDetails(it))
                                     }
@@ -235,6 +238,11 @@ internal fun LexiHost(
                                 else DetailsScreen(viewModel { WordDetailsViewModel(checkNotNull(account),
                                     createSavedStateHandle(), models) }) { if (nav.active(source)) nav.popBackStack() }
                             }
+                            composable<Notebook> { source ->
+                                if (models != null) NotebookScreen(viewModel {
+                                    MistakeNotebookViewModel(checkNotNull(account),models)
+                                }, { nav.popBackStack() }, { nav.open(source,it) })
+                            }
                             composable<StudyHub> { source ->
                                 val review = { nav.open(source, Learning(root.study.code)) }
                                 if (models == null) StudyLanding(root.study.localName(), review)
@@ -255,8 +263,13 @@ internal fun LexiHost(
                             }
                             composable<Statistics> { source ->
                                 if (models == null) Placeholder(R.string.statistics)
-                                else StatsScreen(viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
+                                else Column {
+                                    MistakeBento(viewModel { MistakeNotebookViewModel(checkNotNull(account),models) },true) {
+                                        nav.open(source,Notebook)
+                                    }
+                                    StatsScreen(viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
                                     models.learning, models.settings, models.clock) }, root.session.offline) { nav.open(source, LearningResult(it.toString())) }
+                                }
                             }
                             composable<Profile> { source ->
                                 if (models != null) ProfileScreen(viewModel {
@@ -304,7 +317,8 @@ internal fun LexiHost(
                                         ExerciseScreen(viewModel { ExerciseSessionViewModel(checkNotNull(account),
                                             models, source.toRoute<Learning>(), createSavedStateHandle()) },
                                             home = { if (nav.active(source)) nav.popBackStack<Home>(inclusive = false) },
-                                            study = { if (nav.active(source)) nav.navigate(StudyHub) {
+                                            study = { if (nav.active(source) && route.mode == "Notebook") nav.popBackStack()
+                                                else if (nav.active(source)) nav.navigate(StudyHub) {
                                                 popUpTo<Home> { inclusive = false }
                                                 launchSingleTop = true
                                             } })

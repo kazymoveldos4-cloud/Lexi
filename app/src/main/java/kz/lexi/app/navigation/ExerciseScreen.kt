@@ -22,13 +22,13 @@ import org.json.JSONArray
 @Composable
 internal fun ExerciseScreen(vm: ExerciseSessionViewModel, home: () -> Unit, study: () -> Unit) {
     val ui by vm.state.collectAsStateWithLifecycle()
-    ExerciseContent(ui, vm::answer, vm::next, vm::practiceMistakes, { vm.load() },home,study,vm::draft)
+    ExerciseContent(ui, vm::answer, vm::next, vm::practiceMistakes, { vm.load() },home,study,vm::draft) { vm.played = it }
 }
 
 @Composable
 internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,String) -> Unit,
     next: (java.util.UUID) -> Unit, practice: () -> Unit, reload: () -> Unit,
-    home: () -> Unit, study: () -> Unit, draft: (java.util.UUID,String) -> Unit = { _,_ -> }) {
+    home: () -> Unit, study: () -> Unit, draft: (java.util.UUID,String) -> Unit = { _,_ -> }, played: (java.util.UUID?) -> Unit = {}) {
     val s = ui.snapshot
     var exit by rememberSaveable { mutableStateOf(false) }
     BackHandler { if (s?.session?.endedAt != null) home() else exit = true }
@@ -63,7 +63,7 @@ internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,St
             TextButton(home) { Text("Басты бетке") }
             return@Column
         }
-        val mode = ExerciseType.valueOf(q.mode)
+        val mode = ExerciseType.valueOf(q.mode.substringBefore("/"))
         val attempts = s.attempts.filter { it.questionId == q.id }
         val last = attempts.lastOrNull()
         var retry by rememberSaveable(q.id.toString(),attempts.size) { mutableStateOf(false) }
@@ -88,7 +88,7 @@ internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,St
             return@Column
         }
         val audio = mode == ExerciseType.Listening || mode == ExerciseType.Dictation
-        val available = if (audio) VoiceButtons(s.session.language,if (mode == ExerciseType.Listening) q.prompt else q.expected) else false
+        val available = if (audio) VoiceButtons(s.session.language,if (mode == ExerciseType.Listening) q.prompt else q.expected,q.id,played) else false
         if (available == null) return@Column
         val instruction = when (mode) {
             ExerciseType.Quiz -> "Дұрыс аударманы таңда."
@@ -128,14 +128,15 @@ internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,St
 }
 
 @Composable
-private fun VoiceButtons(language: String, word: String): Boolean? {
+private fun VoiceButtons(language: String, word: String, question: java.util.UUID, played: (java.util.UUID?) -> Unit): Boolean? {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var engine by remember(language) { mutableStateOf<TextToSpeech?>(null) }
     var ready by remember(language) { mutableStateOf<Boolean?>(null) }
-    DisposableEffect(language,lifecycle) {
+    DisposableEffect(language,lifecycle,question) {
         var active = true
         val main = android.os.Handler(android.os.Looper.getMainLooper())
+        ready = null
         val tts = TextToSpeech(context) { status -> main.post {
             if (active) {
                 val voice = engine?.voices?.filter { it.locale.language == language && !it.isNetworkConnectionRequired &&
@@ -146,9 +147,9 @@ private fun VoiceButtons(language: String, word: String): Boolean? {
         engine = tts
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) = Unit
-            override fun onDone(id: String?) = Unit
+            override fun onDone(id: String?) { main.post { if(active) played(question) } }
             @Deprecated("Android callback")
-            override fun onError(id: String?) { main.post { if(active) ready=false } }
+            override fun onError(id: String?) { main.post { if(active) { ready=false; played(null) } } }
         })
         val observer = LifecycleEventObserver { _,event -> if(event == Lifecycle.Event.ON_STOP) tts.stop() }
         lifecycle.addObserver(observer)

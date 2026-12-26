@@ -26,6 +26,11 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
     fun load() = task(::failed) {
         val restored = saved.get<String>("exerciseId")?.let(::validId)?.let { store.read(owner,it,epoch) }
         if (restored != null) { show(restored); return@task }
+        if (route.mode == "Notebook") {
+            val id = validId(route.lessonId.orEmpty()) ?: invalidField("session")
+            show(checkNotNull(store.read(owner,id,epoch)))
+            return@task
+        }
         val unfinished = store.active(owner,epoch)
         if (unfinished != null) { show(checkNotNull(store.read(owner,unfinished.id,epoch))); return@task }
         val lang = studyLanguage(route.languageCode) ?: invalidField("language")
@@ -68,16 +73,17 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
         val xp = snapshot.earnedXp
         change { ExerciseUiState(snapshot=snapshot,busy=false,xp=xp) }
     }
+    var played: UUID? = null
     fun answer(question: UUID, ordinal: Int, input: String) {
         val s = state.value.snapshot ?: return
         val q = s.current ?: return
         if (state.value.busy || q.id != question || input.isBlank()) return
         val rating = if (q.mode == ExerciseType.Flashcards.name) ReviewRating.entries.find { it.name == input } ?: return else null
         val correct = rating?.isCorrect ?: AnswerValidator.matches(input,q.expected,
-            if (q.mode in listOf("Quiz","Listening")) "kk" else s.session.language)
+            if (q.mode.substringBefore("/") in listOf("Quiz","Listening")) "kk" else s.session.language)
         change { it.copy(busy=true,error=null) }
         task(::failed) {
-            store.answer(owner,s.session.id,epoch,question,ordinal,input,correct,models.clock.now(),session::valid) { word,event ->
+            store.answer(owner,s.session.id,epoch,question,ordinal,input,correct,models.clock.now(),session::valid,played == question) { word,event ->
                 submit(owner,checkNotNull(s.session.learningSessionId),word,rating ?: (if(correct) ReviewRating.GOOD else ReviewRating.AGAIN),event).get()
             }
             show(checkNotNull(store.read(owner,s.session.id,epoch)))
