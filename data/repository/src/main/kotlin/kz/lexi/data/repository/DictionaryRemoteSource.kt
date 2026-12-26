@@ -1,5 +1,7 @@
 package kz.lexi.data.repository
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kz.lexi.core.common.AppResult
 import kz.lexi.core.model.Language
 import kz.lexi.data.network.datasource.EnglishSource
@@ -13,18 +15,21 @@ class DictionaryRemoteSource(
 ) {
     suspend fun lookup(query: String, language: Language, target: Language): AppResult<List<DictionaryEntry>> {
         val text = query.trim()
-        val translated = when (val result = translation.translate(text, language, target)) {
-            is AppResult.Failure -> return result
-            is AppResult.Success -> result.value
+        // The services are independent, so a slow or unavailable one does not delay or hide the other.
+        val (translated, details) = coroutineScope {
+            val senses = if (language == Language.ENGLISH && target == Language.KAZAKH) async { english.lookup(text) } else null
+            translation.translate(text, language, target) to senses?.await()
         }
-        val base = DictionaryEntry(text, language, target, translated, null, null, null)
-        if (language != Language.ENGLISH) return AppResult.Success(listOf(base))
-        val entries = when (val details = english.lookup(text)) {
-            is AppResult.Failure -> listOf(base)
-            is AppResult.Success -> details.value.map {
-                base.copy(definition = it.definition, transcription = it.transcription, audioUrl = it.audio)
-            }.distinct()
+        val meaning = (translated as? AppResult.Success)?.value
+        val base = DictionaryEntry(text, language, target, meaning, null, null, null)
+        val entries = (details as? AppResult.Success)?.value.orEmpty().map {
+            base.copy(definition = it.definition, transcription = it.transcription, audioUrl = it.audio)
+        }.distinct()
+        // Without a translation only real definitions are worth showing. The missing part stays null.
+        if (translated is AppResult.Failure) {
+            val defined = entries.filter { it.definition != null }
+            return if (defined.isEmpty()) translated else AppResult.Success(defined)
         }
-        return AppResult.Success(entries)
+        return AppResult.Success(entries.ifEmpty { listOf(base) })
     }
 }

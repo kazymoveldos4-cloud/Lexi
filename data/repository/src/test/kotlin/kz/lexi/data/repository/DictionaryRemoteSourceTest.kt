@@ -49,10 +49,29 @@ class DictionaryRemoteSourceTest {
         assertEquals(1, dictionaryCalls)
     }
 
-    @Test fun mandatoryFailureStopsLookup() = runBlocking {
+    @Test fun translationFailureWithoutDefinitionsStopsLookup() = runBlocking {
         status = 429
+        failure = UnknownHostException()
         assertEquals(AppResult.Failure(NetworkError.RateLimited),
             remote.lookup("water", Language.ENGLISH, Language.KAZAKH))
+        assertEquals(AppResult.Failure(NetworkError.RateLimited),
+            remote.lookup("agua", Language.SPANISH, Language.KAZAKH))
+        assertEquals(1, dictionaryCalls)
+    }
+
+    @Test fun definitionsSurviveTranslationFailure() = runBlocking {
+        for (code in listOf(204, 429, 500)) {
+            status = code
+            val entries = (remote.lookup("water", Language.ENGLISH, Language.KAZAKH) as AppResult.Success).value
+            assertEquals(listOf("liquid", "sea"), entries.map { it.definition })
+            assertTrue(entries.all { it.translation == null && it.transcription == "/w/" })
+        }
+    }
+
+    @Test fun invalidQueryReachesNoService() = runBlocking {
+        for (query in listOf("", "a@b.test", "x".repeat(501)))
+            assertTrue((remote.lookup(query, Language.ENGLISH, Language.KAZAKH) as AppResult.Failure).error is ValidationError)
+        assertTrue(remote.lookup("water", Language.ENGLISH, Language.FRENCH) is AppResult.Failure)
         assertEquals(0, dictionaryCalls)
     }
 
