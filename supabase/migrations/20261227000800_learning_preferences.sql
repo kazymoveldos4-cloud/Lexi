@@ -1,6 +1,8 @@
 -- Personal learning preferences. A row exists only after onboarding has been completed,
 -- so an unfinished device never has anything to overwrite the account with.
 begin;
+-- The foreign key briefly locks auth.users. Fail quickly instead of holding up sign-ins.
+set local lock_timeout = '5s';
 
 create table public.learning_preferences (
     created_at timestamptz not null default clock_timestamp(),
