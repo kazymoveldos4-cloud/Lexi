@@ -50,10 +50,10 @@ internal fun Request.scoped(origin: HttpUrl, key: String, path: String): Request
     if (!auth) {
         val allowed = when (method) {
             "GET" -> route in setOf("user_profiles", "user_settings", "words", "word_progress",
-                "learning_sessions", "review_history")
+                "learning_sessions", "review_history", "learning_preferences")
             "POST" -> route in setOf("user_profiles", "user_settings", "words", "learning_sessions",
-                "rpc/commit_review", "rpc/finish_session")
-            "PATCH" -> route in setOf("user_profiles", "user_settings", "words") &&
+                "learning_preferences", "rpc/commit_review", "rpc/finish_session")
+            "PATCH" -> route in setOf("user_profiles", "user_settings", "words", "learning_preferences") &&
                 url.queryParameter("user_id")?.startsWith("eq.") == true &&
                 url.queryParameter("server_revision")?.startsWith("eq.") == true &&
                 (route != "words" || url.queryParameter("id")?.startsWith("eq.") == true)

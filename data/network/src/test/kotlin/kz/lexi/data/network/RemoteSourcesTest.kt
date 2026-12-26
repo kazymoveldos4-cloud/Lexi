@@ -386,4 +386,39 @@ class RemoteSourcesTest : LocalHttpsTest() {
             ReviewRemoteSource(client(NetworkExecutor(RetryPolicy(baseMs = 10)))).commit(review,7))
         assertEquals(4,server.requestCount)
     }
+
+    private val preference = """{$fields,"server_revision":4,"mascot":"Luna","theme":"Dark","study_language":"ko","level":"A1","goals":["Travel","Work"],"interests":[],"daily_minutes":15}"""
+    private val learner = LearningProfile("Luna", "Dark", Language.KOREAN, "A1", setOf("Work", "Travel"), emptySet(), 15)
+
+    @Test fun preferencesUseRevisionAndOwner() = runBlocking {
+        val source = PreferenceRemoteSource(client)
+        reply("[]")
+        assertNull(source.own(owner).value())
+        assertEquals("/rest/v1/learning_preferences", server.takeRequest().requestUrl?.encodedPath)
+        reply("[$preference]", 201)
+        assertEquals(learner, source.create(owner, learner).value().value)
+        val created = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals(setOf("user_id","mascot","theme","study_language","level","goals","interests","daily_minutes"), created.keys)
+        reply("[$preference]")
+        assertEquals(4L, source.update(owner, learner, 3).value().revision)
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("eq.3", request.requestUrl?.queryParameter("server_revision"))
+        assertEquals("eq.$owner", request.requestUrl?.queryParameter("user_id"))
+        assertFalse(request.body.readUtf8().contains("user_id"))
+        reply("[]")
+        assertEquals(AppResult.Failure(SyncError.CONFLICT), source.update(owner, learner, 3))
+    }
+
+    @Test fun preferencesRejectForeignInvalidAndMissingTable() = runBlocking {
+        val source = PreferenceRemoteSource(client)
+        reply("[${preference.replace(owner.toString(), UUID.randomUUID().toString())}]")
+        assertEquals(AppResult.Failure(AuthenticationError.FORBIDDEN), source.own(owner))
+        reply("[${preference.replace("\"ko\"", "\"kk\"")}]")
+        assertTrue((source.own(owner) as AppResult.Failure).error is ValidationError)
+        reply("[${preference.replace("[\"Travel\",\"Work\"]", "[]")}]")
+        assertTrue((source.own(owner) as AppResult.Failure).error is ValidationError)
+        reply("""{"code":"PGRST205"}""", 404)
+        assertEquals(AppResult.Failure(NetworkError.NotFound), source.own(owner))
+    }
 }
