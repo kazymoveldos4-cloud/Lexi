@@ -4,11 +4,11 @@ import java.util.UUID
 import kz.lexi.core.common.*
 import kz.lexi.core.model.*
 
-private suspend fun Calls.profile() = request {
+private suspend fun Calls.profile() = read {
     api.readProfile(bearer, filter() + ("select" to PROFILE_FIELDS))
 }.oneOrNull()?.row(owner)
 
-private suspend fun Calls.settings() = request {
+private suspend fun Calls.settings() = read {
     api.readSettings(bearer, filter() + ("select" to SETTINGS_FIELDS))
 }.oneOrNull()?.row(owner)
 

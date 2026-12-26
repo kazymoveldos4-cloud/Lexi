@@ -9,6 +9,7 @@ import kz.lexi.core.common.*
 import kz.lexi.core.model.*
 import kz.lexi.data.network.client.*
 import kz.lexi.data.network.configuration.*
+import kz.lexi.data.network.error.*
 import kz.lexi.data.network.remote.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.mockwebserver.MockResponse
@@ -33,6 +34,8 @@ class RemoteSourcesTest : LocalHttpsTest() {
     private val review = ReviewHistory(event, owner, session, id, ReviewRating.GOOD, 999, instant.plusNanos(789), meta)
     private val learning = """{$fields,"server_revision":3,"id":"$session","language":"en","started_at":"$instant","ended_at":null}"""
     private var active = true
+    private val renewals = mutableListOf<String>()
+    private var renewal: AppResult<String> = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
     private val access = object : OwnerAccess {
         override suspend fun <T> authorized(
             owner: UUID, block: suspend (String, () -> Boolean) -> AppResult<T>,
@@ -40,15 +43,21 @@ class RemoteSourcesTest : LocalHttpsTest() {
             if (owner != this@RemoteSourcesTest.owner) return AppResult.Failure(AuthenticationError.UNAUTHORIZED)
             return block("test-access") { active }
         }
+
+        override suspend fun renew(owner: UUID, rejected: String): AppResult<String> {
+            renewals += rejected
+            return renewal
+        }
     }
 
-    private val client by lazy {
+    private val client by lazy { client(executor) }
+    private fun client(executor: NetworkExecutor): RemoteClient {
         val tls = http.newBuilder().apply { interceptors().clear() }
             .retryOnConnectionFailure(false).readTimeout(2, TimeUnit.SECONDS)
             .addInterceptor { it.proceed(it.request().scoped(origin.toHttpUrl(), "public", "rest/v1/")) }
             .build()
         val api = RetrofitFactory(tls, networkJson()).create(origin + "rest/v1/").create(PostgrestApi::class.java)
-        RemoteClient(api, executor, access)
+        return RemoteClient(api, executor, access)
     }
     private val words by lazy { WordRemoteSource(client) }
     private val reviews by lazy { ReviewRemoteSource(client) }
@@ -303,5 +312,78 @@ class RemoteSourcesTest : LocalHttpsTest() {
         checkNotNull(server.takeRequest(2,TimeUnit.SECONDS))
         call.cancelAndJoin()
         assertTrue(call.isCancelled)
+    }
+
+    private fun bearer() = server.takeRequest().getHeader("Authorization")
+    private val expired = """{"code":"PGRST301"}"""
+
+    @Test fun rejectedTokenIsRenewedOnceForRead() = runBlocking {
+        renewal = AppResult.Success("new-access")
+        reply(expired,401)
+        reply("[$row]")
+        assertEquals(id,checkNotNull(words.get(owner,id).value()).value.id)
+        assertEquals(listOf("test-access"),renewals)
+        assertEquals("Bearer test-access",bearer())
+        assertEquals("Bearer new-access",bearer())
+    }
+
+    @Test fun secondRejectionIsReturned() = runBlocking {
+        renewal = AppResult.Success("new-access")
+        repeat(3) { reply(expired,401) }
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),words.get(owner,id))
+        assertEquals(2,server.requestCount)
+        assertEquals(1,renewals.size)
+    }
+
+    @Test fun oneOperationRenewsOnlyOnceAcrossRequests() = runBlocking {
+        renewal = AppResult.Success("new-access")
+        reply(expired,401)
+        reply("[$profile]")
+        reply(expired,401)
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),RemoteChanges(client).pull(RemoteCursor(owner)))
+        assertEquals(3,server.requestCount)
+        assertEquals(1,renewals.size)
+    }
+
+    @Test fun rejectedWriteRenewsTokenButIsNotReplayed() = runBlocking {
+        renewal = AppResult.Success("new-access")
+        reply(expired,401)
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),words.create(word))
+        assertEquals(1,server.requestCount)
+        assertEquals(1,renewals.size)
+    }
+
+    @Test fun failedRenewalDoesNotRepeatRead() = runBlocking {
+        for (error in listOf(AuthenticationError.UNAUTHORIZED,NetworkError.Offline)) {
+            renewal = AppResult.Failure(error)
+            reply(expired,401)
+            assertEquals(AppResult.Failure(error),words.get(owner,id))
+        }
+        assertEquals(2,server.requestCount)
+    }
+
+    @Test fun ownerSwitchDuringRenewalStopsRead() = runBlocking {
+        server.enqueue(json(expired).setResponseCode(401).setBodyDelay(200,TimeUnit.MILLISECONDS))
+        val call = async(Dispatchers.IO) { words.get(owner,id) }
+        checkNotNull(server.takeRequest(2,TimeUnit.SECONDS))
+        active = false
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED),call.await())
+        assertEquals(1,server.requestCount)
+        assertTrue(renewals.isEmpty())
+    }
+
+    @Test fun briefServerFailureIsRetriedForReadOnly() = runBlocking {
+        val retrying = WordRemoteSource(client(NetworkExecutor(RetryPolicy(baseMs = 10))))
+        reply("{}",503)
+        reply("[$row]")
+        assertEquals(id,checkNotNull(retrying.get(owner,id).value()).value.id)
+        assertEquals(2,server.requestCount)
+        reply("{}",503)
+        assertEquals(AppResult.Failure(NetworkError.Server(503)),retrying.create(word))
+        assertEquals(3,server.requestCount)
+        reply("{}",503)
+        assertEquals(AppResult.Failure(NetworkError.Server(503)),
+            ReviewRemoteSource(client(NetworkExecutor(RetryPolicy(baseMs = 10)))).commit(review,7))
+        assertEquals(4,server.requestCount)
     }
 }

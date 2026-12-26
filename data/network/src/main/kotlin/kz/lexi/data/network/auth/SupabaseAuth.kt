@@ -40,7 +40,7 @@ class SupabaseAuth(
             "weak_password", "same_password" -> AppResult.Failure(ValidationError("password", ValidationError.Reason.INVALID_FORMAT))
             "otp_expired", "otp_disabled" -> AppResult.Failure(ValidationError("otp", ValidationError.Reason.INVALID_FORMAT))
             "invalid_credentials", "invalid_grant", "refresh_token_not_found", "refresh_token_already_used",
-            "session_not_found", "bad_jwt", "user_not_found", "invalid_token" -> denied
+            "session_not_found", "session_expired", "bad_jwt", "user_not_found", "invalid_token" -> denied
             else -> AppResult.Failure(classifyHttpError(status))
         }
     }
@@ -48,6 +48,11 @@ class SupabaseAuth(
     private suspend fun <T : Any> call(block: suspend AuthApi.() -> Response<T>): AppResult<T> {
         val service = api ?: return AppResult.Failure(UnknownError)
         return executor.execute({ response -> failure(response).error }) { service.block() }
+    }
+
+    private suspend fun identity(access: String): AppResult<Identity> {
+        val service = api ?: return AppResult.Failure(UnknownError)
+        return executor.read({ response -> failure(response).error }) { service.user("Bearer $access") }
     }
 
     private fun uuid(raw: String?): UUID? = try {
@@ -82,7 +87,7 @@ class SupabaseAuth(
     override suspend fun verify(email: String, code: String, recovery: Boolean) =
         tokens(call { verify(Code(email, code, if (recovery) "recovery" else "signup")) })
     override suspend fun refresh(token: String) = tokens(call { refresh(Rotation(token)) })
-    override suspend fun current(access: String): AppResult<UUID> = when (val result = call { user("Bearer $access") }) {
+    override suspend fun current(access: String): AppResult<UUID> = when (val result = identity(access)) {
         is AppResult.Failure -> result
         is AppResult.Success -> {
             val identity = result.value

@@ -12,7 +12,7 @@ class WordRemoteSource(private val client: RemoteClient) {
         client.run(owner) { wordPage(after, limit) }
 
     suspend fun get(owner: UUID, id: UUID) = client.run(owner) {
-        request {
+        read {
             api.readWord(bearer, filter() + mapOf("select" to WORD_FIELDS, "id" to "eq.$id"))
         }.oneOrNull()?.row(owner)?.matching(id)
     }
@@ -49,7 +49,7 @@ class ProgressRemoteSource(private val client: RemoteClient) {
         client.run(owner) { progressPage(after, limit) }
 
     suspend fun get(owner: UUID, wordId: UUID) = client.run(owner) {
-        request {
+        read {
             api.readProgress(bearer, filter() + mapOf("select" to PROGRESS_FIELDS, "word_id" to "eq.$wordId"))
         }.oneOrNull()?.row(owner)?.also { if (it.value.wordId != wordId) invalid() }
     }

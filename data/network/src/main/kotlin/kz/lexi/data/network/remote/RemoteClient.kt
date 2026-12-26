@@ -15,6 +15,13 @@ interface OwnerAccess {
         owner: UUID,
         block: suspend (access: String, active: () -> Boolean) -> AppResult<T>,
     ): AppResult<T>
+
+    /**
+     * Replaces an access token that the server rejected before its local expiry.
+     * Returns a token of the same session, or a failure when the token must not be replaced.
+     */
+    suspend fun renew(owner: UUID, rejected: String): AppResult<String> =
+        AppResult.Failure(AuthenticationError.UNAUTHORIZED)
 }
 
 internal class Rejected(val reason: AppError) : RuntimeException()
@@ -49,7 +56,7 @@ class RemoteClient internal constructor(
         val service = api ?: return AppResult.Failure(NetworkError.NotFound)
         return access.authorized(owner) { token, active ->
             try {
-                val output = Calls(owner, service, executor, "Bearer $token", active).action()
+                val output = Calls(owner, service, executor, access, token, active).action()
                 currentCoroutineContext().ensureActive()
                 if (!active()) fail(AuthenticationError.UNAUTHORIZED)
                 AppResult.Success(output)
@@ -72,17 +79,62 @@ internal class Calls(
     val owner: UUID,
     val api: PostgrestApi,
     private val executor: NetworkExecutor,
-    val bearer: String,
+    private val access: OwnerAccess,
+    private var token: String,
     private val active: () -> Boolean,
 ) {
+    val bearer get() = "Bearer $token"
+    private var renewed = false
+
+    /** Writes are sent once. After 401 the token is renewed for the next call, the write is not replayed. */
     suspend fun <T : Any> request(block: suspend () -> Response<T>): T {
-        if (!active()) fail(AuthenticationError.UNAUTHORIZED)
+        ensureOwner()
         val result = executor.execute(::error, block)
-        if (!active()) fail(AuthenticationError.UNAUTHORIZED)
-        return when (result) {
-            is AppResult.Success -> result.value
-            is AppResult.Failure -> fail(result.error)
+        ensureOwner()
+        if (unauthorized(result)) renew()
+        return result.orFail()
+    }
+
+    /** GET only. Repeats a rejected read once with a new token. */
+    suspend fun <T : Any> read(block: suspend () -> Response<T>): T {
+        val first = attempt(block)
+        if (!unauthorized(first) || !renew()) return first.orFail()
+        return attempt(block).orFail()
+    }
+
+    private suspend fun <T : Any> attempt(block: suspend () -> Response<T>): AppResult<T> {
+        val result = executor.read(::error) {
+            ensureOwner()
+            block()
         }
+        ensureOwner()
+        return result
+    }
+
+    private fun ensureOwner() {
+        if (!active()) fail(AuthenticationError.UNAUTHORIZED)
+    }
+
+    private fun unauthorized(result: AppResult<*>) =
+        result is AppResult.Failure && result.error == AuthenticationError.UNAUTHORIZED
+
+    // At most one renewal per operation, even if it consists of several requests.
+    private suspend fun renew(): Boolean {
+        if (renewed) return false
+        renewed = true
+        return when (val result = access.renew(owner, token)) {
+            is AppResult.Failure -> if (result.error == AuthenticationError.UNAUTHORIZED) false else fail(result.error)
+            is AppResult.Success -> {
+                token = result.value
+                ensureOwner()
+                true
+            }
+        }
+    }
+
+    private fun <T> AppResult<T>.orFail(): T = when (this) {
+        is AppResult.Success -> value
+        is AppResult.Failure -> fail(error)
     }
 
     fun filter() = mapOf("user_id" to "eq.$owner")
@@ -94,13 +146,13 @@ internal class Calls(
 
     suspend fun <D, T> page(
         after: Long, limit: Int,
-        read: suspend (Map<String, String>) -> Response<List<D>>,
+        fetch: suspend (Map<String, String>) -> Response<List<D>>,
         map: (D) -> RemoteRow<T>,
     ): List<RemoteRow<T>> {
         if (after < 0 || limit !in 1..100) fail(SyncError.REJECTED)
         val query = filter() + mapOf("server_revision" to "gt.$after", "order" to "server_revision.asc",
             "limit" to limit.toString())
-        val rows = request { read(query) }
+        val rows = read { fetch(query) }
         if (rows.size > limit) invalid()
         var cursor = after
         return rows.map {

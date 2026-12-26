@@ -45,6 +45,7 @@ class SessionManager(
     private var saved: SavedSession? = null
     private var loaded = false
     private var pendingVerification = false
+    private var renewedAccess: String? = null
     private val mutable = MutableStateFlow<ActiveAccount?>(null)
     val active = mutable.asStateFlow()
     private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
@@ -156,10 +157,37 @@ class SessionManager(
         checkSession(ticket, previous)
     }
 
-    private suspend fun checkSession(ticket: Long, previous: SavedSession): AppResult<User?> {
+    /**
+     * Forced refresh after a server 401. Concurrent callers share one rotation: whoever arrives later
+     * finds that [rejected] is no longer current. A token obtained here is never force-renewed again,
+     * so a server that rejects every token cannot start a refresh loop.
+     */
+    internal suspend fun renew(owner: UUID, rejected: String): AppResult<String> = refreshLock.withLock {
+        val (ticket, previous) = lock.withLock {
+            val account = mutable.value ?: return denied
+            val current = saved ?: return denied
+            if (account.user.id != owner || current.tokens.owner != owner) return denied
+            if (account.offline || pendingVerification) return AppResult.Failure(NetworkError.Offline)
+            if (current.tokens.access != rejected) return AppResult.Success(current.tokens.access)
+            if (rejected == renewedAccess) return denied
+            generation to current
+        }
+        val result = checkSession(ticket, previous, force = true)
+        if (result is AppResult.Failure) return result
+        lock.withLock {
+            val account = mutable.value
+            val current = saved
+            if (account == null || current == null || account.epoch != previous.epoch) return denied
+            if (account.offline || pendingVerification) return AppResult.Failure(NetworkError.Offline)
+            renewedAccess = current.tokens.access
+            AppResult.Success(current.tokens.access)
+        }
+    }
+
+    private suspend fun checkSession(ticket: Long, previous: SavedSession, force: Boolean = false): AppResult<User?> {
         val old = previous.tokens
         var tokens = old
-        if (old.expiresAt <= now() + 60) {
+        if (force || old.expiresAt <= now() + 60) {
             when (val result = remote.refresh(old.refresh)) {
                 is AppResult.Failure -> return failed(ticket, previous, result)
                 is AppResult.Success -> tokens = result.value
@@ -194,21 +222,21 @@ class SessionManager(
         }
     }
 
-    private fun transient(failure: AppResult.Failure) = failure.error == NetworkError.Offline ||
-        failure.error == NetworkError.Timeout || failure.error == NetworkError.RateLimited ||
-        failure.error is NetworkError.Server
+    // Only an explicit refusal by the auth server ends the session. TLS failures, unreadable replies
+    // and unknown statuses say nothing about the refresh token.
+    private fun refused(failure: AppResult.Failure) = failure.error is AuthenticationError
 
     private suspend fun failed(ticket: Long, previous: SavedSession, failure: AppResult.Failure): AppResult<User?> =
         lock.withLock {
             if (ticket != generation) return@withLock denied
-            if (transient(failure) && withinGrace(previous)) {
+            if (!refused(failure) && withinGrace(previous)) {
                 val local = accounts.existing(previous.tokens.owner)
                 if (local is AppResult.Success && local.value.id == previous.tokens.owner) {
                     mutable.value = ActiveAccount(local.value, previous.epoch, true)
                     return@withLock local
                 }
             }
-            if (!transient(failure)) erase() else mutable.value = null
+            if (refused(failure)) erase() else mutable.value = null
             failure
         }
 
