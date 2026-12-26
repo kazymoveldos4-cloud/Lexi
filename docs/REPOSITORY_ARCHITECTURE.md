@@ -8,7 +8,7 @@ Feature вызывает Domain. В :data:repository реализации кон
 SessionManager. Реализованы SupabaseAuthRepository, OfflineUserRepository
 и OfflineSettingsRepository, а также DefaultDictionaryRepository и
 OfflineWordRepository. В Stage 4.4–4.5 добавлены OfflineLearningRepository
-и OfflineStatisticsRepository. SyncRepository оставлен для Stage 6.
+и OfflineStatisticsRepository. SyncRepository реализует OfflineSyncRepository, см. [облачную синхронизацию](CLOUD_SYNC.md).
 
 ## Обучение
 
@@ -127,12 +127,13 @@ UUID, время, рейтинг и ревизию. При конфликте п
 
 ## Граница синхронизации
 
-submit вызывается явно. Фоновой отправки, WorkManager и автоматического
-слияния нет. Room v1 не хранит устойчивый порядок отправки, зафиксированную
+В V4 обмен выполняет SyncRunner, пока открыто приложение. Порядок и правила
+описаны в [CLOUD_SYNC.md](CLOUD_SYNC.md). WorkManager нет. Room не хранит устойчивый порядок отправки, зафиксированную
 серверную ревизию попытки и шесть позиций RemoteCursor. Одних временных
 меток недостаточно для восстановления после сбоя.
 
-Предложение для согласования v2 — очередь по (owner, event UUID) с порядком,
+Исходное предложение для v2 (актуальные требования в
+[контракте V4](NETWORK_V4_DATABASE_CONTRACT.md)) — очередь по (owner, event UUID) с порядком,
 локальной версией и ожидаемой серверной ревизией, фиксируемой до первой
 отправки. Ссылаться на неизменяемую историю. Хранить серверные версии по
 владельцу и записи, позиции по владельцу и таблице. Создавать очередь в

@@ -231,7 +231,10 @@ class SessionManager(
         if ((identity as AppResult.Success).value != old.owner) return failed(ticket, previous, denied)
         return lock.withLock {
             if (ticket != generation) return@withLock denied
-            val user = accounts.initialize(old.owner)
+            // An open account is already initialized. A Room write here, under the lock, could wait for an
+            // exercise transaction that is itself waiting for this lock.
+            val open = mutable.value?.user?.takeIf { it.id == old.owner }
+            val user = if (open != null) AppResult.Success(open) else accounts.initialize(old.owner)
             if (user is AppResult.Failure) {
                 erase()
                 return@withLock user

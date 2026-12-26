@@ -8,7 +8,7 @@ SessionManager. SessionModule собирает singleton-граф Hilt. Ни т�
 Retrofit, ни транспортные DTO не добавлены в Domain. Контракты и Room v1
 сохранены. LocalStorage, LocalWrites и DatabaseTransactions отвечают за
 локальные транзакции, LocalSync за локальную очередь и ACK, LocalStatistics
-за локальные проекции. Эти источники не запускают синхронизацию.
+за локальные проекции. Синхронизацию запускает SyncRunner, см. [CLOUD_SYNC.md](CLOUD_SYNC.md).
 
 В Stage 3.7 SQL Editor подтвердил обе RPC. GET /rest/v1/ вернул 401
 даже с проверенным пользовательским JWT. Клиент вызывает только разрешённые

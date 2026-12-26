@@ -16,6 +16,7 @@ android {
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     implementation(project(":domain"))
     implementation(project(":core:model"))
     implementation(project(":data:database"))

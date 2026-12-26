@@ -24,6 +24,8 @@ interface DebugGraph {
     fun sessionRemoteSource(): kz.lexi.data.network.remote.SessionRemoteSource
     fun reviewRemoteSource(): kz.lexi.data.network.remote.ReviewRemoteSource
     fun remoteChanges(): kz.lexi.data.network.remote.RemoteChanges
+    fun syncRepository(): kz.lexi.domain.repository.SyncRepository
+    fun syncRunner(): kz.lexi.data.repository.sync.SyncRunner
     fun supabase(): kz.lexi.data.network.client.SupabaseTransport
     @EnglishDictionary fun dictionaryRetrofit(): retrofit2.Retrofit
     @KazakhTranslation fun translationRetrofit(): retrofit2.Retrofit

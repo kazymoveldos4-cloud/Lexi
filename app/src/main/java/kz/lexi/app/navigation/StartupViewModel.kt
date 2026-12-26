@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import kz.lexi.domain.repository.AuthRepository
 import kz.lexi.data.repository.auth.SessionManager
+import kz.lexi.data.repository.sync.SyncRunner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import javax.inject.Inject
@@ -21,6 +22,7 @@ internal val Context.startupStore by preferencesDataStore("lexi_startup")
 internal class StartupViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val sessions: SessionManager,
+    private val synchronization: SyncRunner,
     private val repository: AuthRepository,
     private val settings: kz.lexi.domain.repository.SettingsRepository,
 ) : ViewModel(), SessionSource {
@@ -45,6 +47,7 @@ internal class StartupViewModel @Inject constructor(
                     sessions.maintain()
                 }
             }
+            launch { synchronization.run() }
             sessions.active.collect { account ->
                 val previous = auth.value as? AuthState.Confirmed
                 if (previous != null && (account?.user?.id != previous.owner || account.epoch != previous.epoch)) {

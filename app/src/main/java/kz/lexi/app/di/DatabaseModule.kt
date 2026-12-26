@@ -13,6 +13,8 @@ import kz.lexi.data.database.LexiDatabaseFactory
 import kz.lexi.data.database.local.LocalStorage
 import kz.lexi.data.database.transaction.DatabaseTransactions
 import kz.lexi.data.repository.LocalWrites
+import kz.lexi.data.repository.sync.LocalTransaction
+import androidx.room.withTransaction
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -30,4 +32,7 @@ object DatabaseModule {
 
     @Provides @Singleton
     fun writes(transactions: DatabaseTransactions) = LocalWrites(transactions)
+
+    @Provides @Singleton
+    fun unit(db: LexiDatabase) = LocalTransaction { block -> db.withTransaction { block() } }
 }

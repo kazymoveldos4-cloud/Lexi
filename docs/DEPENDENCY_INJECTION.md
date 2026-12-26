@@ -42,7 +42,7 @@
 | WordRepository и LearningRepository | SubmitReviewUseCase | ClockProvider и IdGenerator |
 | StatisticsRepository → StatisticsRepositoryImpl | ObserveDailyStatsUseCase, ObserveTotalXpUseCase, ObserveStreakUseCase | — |
 | SettingsRepository → SettingsRepositoryImpl | ObserveSettingsUseCase, UpdateDailyGoalUseCase, UpdateReminderUseCase | — |
-| SyncRepository → SyncRepositoryImpl | SyncDataUseCase | — |
+| SyncRepository → OfflineSyncRepository | SyncDataUseCase, SyncRunner | SessionModule |
 
 Пример будущего метода в UseCaseModule после подключения обоих репозиториев
 
