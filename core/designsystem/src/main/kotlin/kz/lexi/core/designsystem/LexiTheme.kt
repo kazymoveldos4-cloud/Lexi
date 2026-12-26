@@ -9,6 +9,25 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+object LexiAccents {
+    val Ocean = Color(0xFF087FFF)
+    val Bloom = Color(0xFFE93D8D)
+    val Mint = Color(0xFF159B58)
+    val Sunny = Color(0xFFD98B00)
+    val Luna = Color(0xFF8242E5)
+}
+
+object LexiGradient {
+    const val fadeEnd = .42f
+    fun top(type: MascotType, dark: Boolean) = when (type) {
+        MascotType.Ocean -> if (dark) Color(0xFF0F243B) else Color(0xFFCCE2FB)
+        MascotType.Bloom -> if (dark) Color(0xFF371827) else Color(0xFFF4D6E6)
+        MascotType.Mint -> if (dark) Color(0xFF11291D) else Color(0xFFCEE7DD)
+        MascotType.Sunny -> if (dark) Color(0xFF34260D) else Color(0xFFF2E4CD)
+        MascotType.Luna -> if (dark) Color(0xFF251936) else Color(0xFFE2D7F6)
+    }
+}
+
 object LexiColors {
     val Ink = Color(0xFF142C23)
     val Lime = Color(0xFFD0F478)
@@ -42,16 +61,21 @@ object LexiSpace {
     val s40 = 40.dp
     val screen = s24
     val touch = 48.dp
+    val icon = s24
+    val fieldHeight = 58.dp
+    val primaryHeight = 56.dp
+    val progressHeight = 9.dp
+    val maxContent = 760.dp
 }
 
 object LexiShapes {
-    val small = RoundedCornerShape(12.dp)
-    val medium = RoundedCornerShape(16.dp)
-    val card = RoundedCornerShape(20.dp)
-    val large = RoundedCornerShape(24.dp)
-    val hero = RoundedCornerShape(32.dp)
+    val small = RoundedCornerShape(LexiSpace.s12)
+    val medium = RoundedCornerShape(LexiSpace.s16)
+    val card = RoundedCornerShape(LexiSpace.s20)
+    val large = RoundedCornerShape(LexiSpace.s24)
+    val hero = RoundedCornerShape(LexiSpace.s32)
     val pill = RoundedCornerShape(50)
-    val navigation = RoundedCornerShape(30.dp)
+    val navigation = RoundedCornerShape(22.dp)
     val tab = RoundedCornerShape(22.dp)
 }
 
@@ -70,24 +94,25 @@ object LexiMotion {
 
 object LexiType {
     val family = FontFamily(
-        Font(R.font.lexi_regular, FontWeight.Normal),
-        Font(R.font.lexi_bold, FontWeight.Bold),
-        Font(R.font.lexi_extrabold, FontWeight.ExtraBold),
+        Font(R.font.inter_400, FontWeight.Normal),
+        Font(R.font.inter_700, FontWeight.Bold),
     )
     private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
         TextStyle(fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 
-    val display = style(40, 50, FontWeight.ExtraBold)
-    val heading = style(28, 36, FontWeight.Bold)
-    val body = style(16, 24)
-    val caption = style(12, 18)
-    val button = style(18, 25, FontWeight.Bold)
+    val section = style(20, 26, FontWeight.Bold)
+    val display = style(34, 42, FontWeight.Bold)
+    val heading = style(25, 32, FontWeight.Bold)
+    val body = style(14, 20)
+    val caption = style(12, 16)
+    val button = style(17, 22, FontWeight.Bold)
+    val input = style(16, 22)
     val label = style(14, 20, FontWeight.Bold)
     val material = Typography(
         displayLarge = display, displayMedium = display, displaySmall = display,
         headlineLarge = heading, headlineMedium = heading, headlineSmall = heading,
-        titleLarge = style(22, 30, FontWeight.Bold), titleMedium = button, titleSmall = label,
-        bodyLarge = body, bodyMedium = body, bodySmall = caption,
+        titleLarge = section, titleMedium = button, titleSmall = label,
+        bodyLarge = input, bodyMedium = body, bodySmall = caption,
         labelLarge = label, labelMedium = label, labelSmall = caption,
     )
 }
@@ -115,11 +140,12 @@ object Adaptive {
 }
 
 internal fun adaptiveScheme(p: MascotPalette, dark: Boolean): ColorScheme {
-    val surface = if (dark) Color(0xFF20222D) else Color.White
+    val surface = if (dark) Color(0xFF202124) else Color.White
     val base = if (dark) darkColorScheme() else lightColorScheme()
     fun tint(amount: Float) = androidx.compose.ui.graphics.lerp(surface, p.accent, amount)
     val action = androidx.compose.ui.graphics.lerp(p.accent, p.ink, if (dark) .48f else .50f)
-    val muted = if (dark) Color(0xFFD3D7E6) else Color(0xFF41495C)
+    // Secondary text also appears on tinted cards. Preserve 4.5:1 there.
+    val muted = if (dark) Color(0xFFD4D6DC) else Color(0xFF4C515B)
     return base.copy(
         primary = action, onPrimary = surface, primaryContainer = tint(.24f), onPrimaryContainer = p.ink,
         secondary = action, onSecondary = surface, secondaryContainer = tint(.08f), onSecondaryContainer = p.ink,

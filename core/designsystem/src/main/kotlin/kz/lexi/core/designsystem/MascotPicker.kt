@@ -38,11 +38,8 @@ fun MascotAtmosphere(choice: MascotChoice, content: @Composable (MascotPalette) 
     val dark = choice.isDark()
     val palette = MascotPalette.of(choice.type, dark)
     val top = animateColorAsState(palette.top, tween(LexiMotion.Carousel), label = "sky")
-    val accent = animateColorAsState(palette.accent, tween(LexiMotion.Carousel), label = "glow")
     Box(Modifier.fillMaxSize().drawBehind {
-        drawRect(Brush.verticalGradient(listOf(top.value, palette.background), endY = size.height * .65f))
-        drawRect(Brush.radialGradient(listOf(accent.value.copy(alpha = .17f), Color.Transparent),
-            Offset(size.width * .5f, size.height * .4f), radius = size.width * .6f))
+        drawRect(Brush.verticalGradient(listOf(top.value, palette.background), endY = size.height * LexiGradient.fadeEnd))
     }) {
         CompositionLocalProvider(LocalContentColor provides palette.ink) { content(palette) }
     }

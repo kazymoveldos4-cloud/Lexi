@@ -18,13 +18,13 @@ fun LexiScaffold(choice: MascotChoice, contentWindowInsets: WindowInsets,
                  bottomBar: @Composable () -> Unit, content: @Composable (PaddingValues) -> Unit) {
     LexiTheme(choice) {
         val surface = Adaptive.Canvas
-        val accent = androidx.compose.animation.animateColorAsState(choice.type.accent, tween(LexiMotion.Carousel))
+        val top = androidx.compose.animation.animateColorAsState(LexiGradient.top(choice.type, choice.isDark()), tween(LexiMotion.Carousel))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
-                drawRect(Brush.verticalGradient(listOf(lerp(surface, accent.value, .14f), surface),
-                    endY = size.height * .65f))
+                drawRect(Brush.verticalGradient(listOf(top.value, surface),
+                    endY = size.height * LexiGradient.fadeEnd))
             }
-            Scaffold(Modifier.widthIn(max = 760.dp), containerColor = Color.Transparent,
+            Scaffold(Modifier.widthIn(max = LexiSpace.maxContent), containerColor = Color.Transparent,
                 contentColor = Adaptive.text, contentWindowInsets = contentWindowInsets,
                 bottomBar = bottomBar, content = content)
         }
@@ -33,35 +33,14 @@ fun LexiScaffold(choice: MascotChoice, contentWindowInsets: WindowInsets,
 
 @Composable
 internal fun TabGlyph(item: Sticker) {
-    val ink = LocalContentColor.current
-    Canvas(Modifier.size(24.dp)) {
-        val u = size.width / 24f
-        fun point(x: Int, y: Int) = Offset(x*u, y*u)
-        fun segment(a: Int, b: Int, c: Int, d: Int) =
-            drawLine(ink, point(a,b), point(c,d), 2*u, StrokeCap.Round)
-        when (item) {
-            Sticker.Speech -> {
-                segment(2,11,12,3); segment(12,3,22,11)
-                segment(5,9,5,21); segment(19,9,19,21)
-                segment(5,21,19,21); segment(12,16,12,21)
-            }
-            Sticker.Book -> {
-                segment(4,5,4,20); segment(8,5,8,20); segment(12,5,12,20); segment(16,6,21,20)
-            }
-            Sticker.Pencil -> {
-                val path = Path().apply { moveTo(6*u,3*u); lineTo(20*u,12*u); lineTo(6*u,21*u); close() }
-                drawPath(path, ink, style = Stroke(2*u, join = StrokeJoin.Round))
-            }
-            Sticker.Star -> {
-                segment(5,13,5,20); segment(12,4,12,20); segment(19,9,19,20)
-            }
-            else -> {
-                drawCircle(ink, 4*u, point(12,7), style = Stroke(2*u))
-                drawArc(ink, 180f, 180f, false, point(4,14), androidx.compose.ui.geometry.Size(16*u,14*u),
-                    style = Stroke(2*u, cap = StrokeCap.Round))
-            }
-        }
+    val icon = when (item) {
+        Sticker.Speech -> R.drawable.polish_home
+        Sticker.Book -> R.drawable.polish_library
+        Sticker.Pencil -> R.drawable.polish_learning
+        Sticker.Star -> R.drawable.polish_statistics
+        else -> R.drawable.polish_profile
     }
+    Icon(androidx.compose.ui.res.painterResource(icon), null, Modifier.size(LexiSpace.icon))
 }
 
 @Composable

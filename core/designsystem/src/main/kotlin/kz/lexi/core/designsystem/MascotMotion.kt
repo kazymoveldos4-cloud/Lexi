@@ -2,14 +2,13 @@ package kz.lexi.core.designsystem
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 
 enum class MascotType(val accent: Color, internal val artwork: Int) {
-    Ocean(Color(0xFF438EFF), R.raw.mascot_ocean),
-    Bloom(Color(0xFFF56BA9), R.raw.mascot_bloom),
-    Mint(Color(0xFF42CE85), R.raw.mascot_mint),
-    Sunny(Color(0xFFFFC83D), R.raw.mascot_sunny),
-    Luna(Color(0xFF9664F5), R.raw.mascot_luna),
+    Ocean(LexiAccents.Ocean, R.raw.mascot_ocean),
+    Bloom(LexiAccents.Bloom, R.raw.mascot_bloom),
+    Mint(LexiAccents.Mint, R.raw.mascot_mint),
+    Sunny(LexiAccents.Sunny, R.raw.mascot_sunny),
+    Luna(LexiAccents.Luna, R.raw.mascot_luna),
 }
 
 enum class MascotTheme { System, Light, Dark }
@@ -18,9 +17,9 @@ enum class MascotTheme { System, Light, Dark }
 data class MascotPalette(val accent: Color, val top: Color, val background: Color, val ink: Color) {
     companion object {
         fun of(type: MascotType, dark: Boolean): MascotPalette {
-            val base = if (dark) Color(0xFF101117) else Color(0xFFFCFCFF)
-            return MascotPalette(type.accent, lerp(base, type.accent, if (dark) .32f else .45f),
-                base, if (dark) Color.White else Color(0xFF101421))
+            val base = if (dark) Color(0xFF101010) else Color(0xFFF7F8FA)
+            return MascotPalette(type.accent, LexiGradient.top(type, dark),
+                base, if (dark) Color.White else Color(0xFF15171C))
         }
     }
 }

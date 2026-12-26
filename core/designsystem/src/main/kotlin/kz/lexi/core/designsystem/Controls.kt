@@ -42,7 +42,7 @@ private fun ActionButton(
     val busy = stringResource(R.string.lexi_loading)
     Button(
         onClick = onClick, enabled = enabled && !loading, interactionSource = source,
-        modifier = modifier.fillMaxWidth().heightIn(min = 60.dp).scale(scale).semantics {
+        modifier = modifier.fillMaxWidth().heightIn(min = LexiSpace.primaryHeight).scale(scale).semantics {
             if (loading) stateDescription = busy
         },
         shape = LexiShapes.pill,
@@ -148,7 +148,7 @@ fun LexiProgressBar(
     val amount by animateFloatAsState(target, tween(LexiMotion.ChartStart))
     LinearProgressIndicator(
         progress = { amount },
-        modifier = modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = description },
+        modifier = modifier.fillMaxWidth().height(LexiSpace.progressHeight).semantics { contentDescription = description },
         color = Adaptive.action, trackColor = track, gapSize = 0.dp, drawStopIndicator = {},
     )
 }

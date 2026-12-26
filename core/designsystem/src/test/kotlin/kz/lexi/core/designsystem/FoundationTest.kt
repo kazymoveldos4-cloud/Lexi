@@ -40,10 +40,10 @@ class FoundationTest {
     @Test fun scaleAndTouchMinimum() {
         assertEquals(48.dp, LexiSpace.touch)
         assertEquals(24.dp, LexiSpace.screen)
-        assertEquals(40.sp, LexiType.display.fontSize)
-        assertEquals(FontWeight.ExtraBold, LexiType.display.fontWeight)
-        assertEquals(28.sp, LexiType.heading.fontSize)
-        assertEquals(16.sp, LexiType.body.fontSize)
+        assertEquals(34.sp, LexiType.display.fontSize)
+        assertEquals(FontWeight.Bold, LexiType.display.fontWeight)
+        assertEquals(25.sp, LexiType.heading.fontSize)
+        assertEquals(14.sp, LexiType.body.fontSize)
         assertEquals(12.sp, LexiType.caption.fontSize)
     }
 }
