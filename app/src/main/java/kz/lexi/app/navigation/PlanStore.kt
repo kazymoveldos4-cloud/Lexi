@@ -9,8 +9,8 @@ import kz.lexi.core.designsystem.MascotType
 import kz.lexi.core.designsystem.MascotTheme
 import kz.lexi.feature.onboarding.*
 
-private fun plan(owner: UUID) = stringPreferencesKey("learning_v1_$owner")
-private fun study(owner: UUID) = stringPreferencesKey("study_$owner")
+internal fun plan(owner: UUID) = stringPreferencesKey("learning_v1_$owner")
+internal fun study(owner: UUID) = stringPreferencesKey("study_$owner")
 private fun companion(owner: UUID) = stringPreferencesKey("companion_v4_$owner")
 private fun editing(owner: UUID) = stringPreferencesKey("learning_edit_v1_$owner")
 

@@ -74,6 +74,10 @@ class LocalStorage(
     suspend fun updateTranslationLanguage(owner: UUID, language: Language) =
         setting(owner) { preferences.updateTranslationLanguage(owner, language, it) }
 
+    fun catalog(owner: UUID) = db.wordDao().catalog(owner, Language.KAZAKH).results()
+    suspend fun importCatalog(owner: UUID, words: List<Word>) =
+        transactions.importCatalog(owner, words.map { it.entity() })
+
     fun observeWords(owner: UUID, language: Language? = null, query: String = "") =
         db.wordDao().observeWords(owner, language, query).map { rows -> rows.map { it.model() } }.results()
 

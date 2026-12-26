@@ -41,6 +41,9 @@ import kz.lexi.domain.repository.AuthRepository
 @Module
 @InstallIn(SingletonComponent::class)
 object SessionModule {
+    @Provides fun catalog(scope: RepositoryScope, local: LocalStorage) =
+        kz.lexi.data.repository.CatalogRepository(scope, local)
+
     @Provides @Singleton fun repositoryScope(manager: SessionManager) = RepositoryScope(manager)
 
     @Provides @Singleton

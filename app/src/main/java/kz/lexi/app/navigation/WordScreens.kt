@@ -1,6 +1,7 @@
 package kz.lexi.app.navigation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -201,15 +202,16 @@ internal fun LookupContent(
 }
 
 @Composable
-internal fun DictionaryScreen(vm: DictionaryViewModel, study: Language, search: () -> Unit, details: (UUID) -> Unit) {
+internal fun DictionaryScreen(vm: DictionaryViewModel, study: Language, search: () -> Unit,
+                              details: (UUID) -> Unit, topics: () -> Unit) {
     val state by vm.state.collectUiState()
-    DictionaryContent(state, study, search, details, vm::onAction, vm::clearOutcome, vm::mastery)
+    DictionaryContent(state, study, search, details, vm::onAction, vm::clearOutcome, vm::mastery, topics)
 }
 
 @Composable
 internal fun DictionaryContent(
     state: DictionaryUiState, study: Language, search: () -> Unit, details: (UUID) -> Unit,
-    send: (DictionaryUiAction) -> Unit, clear: () -> Unit, mastery: suspend (UUID) -> Int?,
+    send: (DictionaryUiAction) -> Unit, clear: () -> Unit, mastery: suspend (UUID) -> Int?, topics: (() -> Unit)? = null,
 ) {
     var manual by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
@@ -243,7 +245,11 @@ internal fun DictionaryContent(
         verticalArrangement = Arrangement.spacedBy(LexiSpace.s12),
     ) {
         item("header") {
-            Text(stringResource(R.string.v4_word_screens_brand), style = LexiType.heading)
+            if (topics != null) Row(Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LexiChip(stringResource(R.string.path_mine), true, {})
+                LexiChip(stringResource(R.string.path_topics_title), false, topics)
+            } else Text(stringResource(R.string.v4_word_screens_brand), style = LexiType.heading)
             Spacer(Modifier.height(LexiSpace.s24))
             Text(stringResource(R.string.v4_word_screens_title), Modifier.semantics { heading() }, style = LexiType.heading)
             if (state.offline) Text(stringResource(R.string.v4_word_screens_offline), style = LexiType.label)

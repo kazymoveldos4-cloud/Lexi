@@ -17,6 +17,7 @@ internal class LearningViewModel(
     session: ScreenSession, private val handle: SavedStateHandle, private val language: Language,
     private val learning: LearningRepository, private val words: WordRepository,
     private val stats: StatisticsRepository, private val clock: ClockProvider, ids: IdGenerator,
+    private val pathModels: ScreenModels? = null, private val lessonId: String? = null,
 ) : AccountViewModel<LearningUiState>(session, LearningUiState()) {
     private val due = GetDueWordsUseCase(learning, clock)
     private val start = StartLearningSessionUseCase(learning, clock, ids)
@@ -70,13 +71,28 @@ internal class LearningViewModel(
         val lang = active?.language ?: selected
         val history = active?.let { learning.history(owner, it.id).get() }.orEmpty()
         val seen = history.mapTo(hashSetOf()) { it.wordId }
-        val cards = due(owner, lang).get().filterNot { it.id in seen }
+        val fresh = learning.newWords(owner, lang).get().mapTo(hashSetOf()) { it.id }
+        val selection = when {
+            pathModels == null -> null
+            active != null -> pathModels.paths.selection(session, active.id, null)
+            lessonId == null -> null
+            else -> {
+                val preferences = pathModels.paths.preferences(owner).first()
+                val plan = LearningPlanGenerator.generate(owner, preferences, pathModels.paths.catalog(),
+                    pathModels.catalog.observe(owner).first().get(), clock.now(), java.time.ZoneOffset.UTC, 0)
+                val current = plan.path.current
+                if (current == null || current.id != lessonId || plan.language != lang) emptySet()
+                else current.words.mapNotNull { plan.records[it.id]?.id }.toSet()
+            }
+        }
+        val cards = due(owner, lang).get().filter { it.id !in seen &&
+            (selection == null || it.id in selection || it.id !in fresh) }.sortedBy { it.id in fresh }
         if (cards.isEmpty() && active == null) {
             change { LearningUiState(empty = true) }
             return
         }
         val lesson = active ?: start(owner, lang).get()
-        val fresh = learning.newWords(owner, lang).get().mapTo(hashSetOf()) { it.id }
+        if (active == null && selection != null) pathModels?.paths?.selection(session, lesson.id, selection)
         queue.clear()
         queue.addAll(cards.map { it.id })
         val attempt = handle.get<String>("attempt")?.split('|')

@@ -19,7 +19,7 @@ import kz.lexi.core.designsystem.*
 fun HomeContent(
     state: HomeUiState, search: () -> Unit, start: () -> Unit,
     retry: () -> Unit, errorText: String?,
-    companion: MascotChoice? = null, choose: () -> Unit = {},
+    companion: MascotChoice? = null, choose: () -> Unit = {}, daily: @Composable () -> Unit = {},
 ) {
     val ink = LocalContentColor.current
     val dark = companion != null && ink == Color.White
@@ -91,6 +91,7 @@ fun HomeContent(
                         }
                     }
                 }
+                daily()
                 if (state.canLearn) {
                     LexiPrimaryButton(if (state.activeLanguage == null) stringResource(R.string.v4_home_content_start) else stringResource(R.string.v4_home_content_resume), start, fill = button, foreground = buttonText)
                     TextButton(onClick = search) { Text(stringResource(R.string.v4_home_content_search), color = ink) }

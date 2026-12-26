@@ -80,6 +80,44 @@ class RepositoryIntegrationTest {
         is AppResult.Failure -> error("Unexpected failure: ${error::class.simpleName}")
     }
 
+    @Test fun catalogImportIsOfflineAtomicAndRespectsEditsAndDeletions() = runBlocking(Dispatchers.IO) {
+        val card = Word(UUID.randomUUID(), owner, en, "river", "өзен", RecordMeta(at, at))
+        val secondary = card.copy(id = UUID.randomUUID(), text = "lake", translation = "көл")
+        val rows = listOf(card, secondary)
+        try {
+            Store().use {
+                it.auth.signIn("local@example.invalid", "test-only-value").ok()
+                val catalog = SessionModule.catalog(it.scope, it.local)
+                assertEquals(2, catalog.add(owner, rows).ok())
+                assertEquals(0, catalog.add(owner, rows).ok())
+                assertTrue(catalog.add(UUID.randomUUID(), rows) is AppResult.Failure)
+                val manual = card.copy(translation = "үлкен өзен")
+                SaveWordUseCase(it.words, clock)(owner, manual).ok()
+                it.words.softDelete(owner, secondary.id, at).ok()
+                val id = it.start(owner, en).ok().id
+                SubmitReviewUseCase(it.words, it.learning, clock, IdGenerator.RANDOM)(
+                    owner, id, card.id, ReviewRating.GOOD, UUID.randomUUID()).ok()
+            }
+            offline = true
+            Store().use {
+                it.auth.restoreSession().ok()
+                val catalog = SessionModule.catalog(it.scope, it.local)
+                assertEquals(0, catalog.add(owner, rows.map { row -> row.copy(id = UUID.randomUUID()) }).ok())
+                val saved = catalog.observe(owner).first().ok()
+                assertEquals(2, saved.size)
+                assertTrue(saved.single { row -> row.id == secondary.id }.removed)
+                val progress = saved.single { row -> row.id == card.id }
+                assertEquals("үлкен өзен", progress.translation)
+                assertEquals(1, progress.answers)
+                assertNotNull(progress.firstReview)
+            }
+        } finally {
+            vault.clear()
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
     @Test fun offlineReopenReviewAndDelete() = runBlocking(Dispatchers.IO) {
         try {
             withTimeout(45_000) {

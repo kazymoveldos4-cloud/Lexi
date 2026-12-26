@@ -159,7 +159,11 @@ internal fun LexiHost(
                                 val learn: (Language) -> Unit = { nav.open(source, Learning(it.code)) }
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
-                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion) { nav.open(source, CompanionPicker) }
+                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion, {
+                                    DailyCards(viewModel { PathViewModel(checkNotNull(account), models) }) {
+                                        nav.open(source, LessonDetails(it))
+                                    }
+                                }) { nav.open(source, CompanionPicker) }
                             }
                             composable<EditPlan> { source ->
                                 val back = { if (nav.active(source)) nav.popBackStack(); Unit }
@@ -190,7 +194,7 @@ internal fun LexiHost(
                                 }
                                 if (models == null) dictionary(search, details)
                                 else DictionaryScreen(viewModel { DictionaryViewModel(checkNotNull(account), models.words,
-                                    models.clock, models.ids, models.statistics, models.learning) }, root.study, search, details)
+                                    models.clock, models.ids, models.statistics, models.learning) }, root.study, search, details) { nav.open(source, Topics) }
                             }
                             composable<Search> { source ->
                                 if (models == null) Placeholder(R.string.search)
@@ -232,7 +236,22 @@ internal fun LexiHost(
                                     createSavedStateHandle(), models) }) { if (nav.active(source)) nav.popBackStack() }
                             }
                             composable<StudyHub> { source ->
-                                StudyLanding(root.study.localName()) { nav.open(source, Learning(root.study.code)) }
+                                val review = { nav.open(source, Learning(root.study.code)) }
+                                if (models == null) StudyLanding(root.study.localName(), review)
+                                else PathScreen(viewModel { PathViewModel(checkNotNull(account), models) },
+                                    { nav.open(source, LessonDetails(it)) }, review)
+                            }
+                            composable<LessonDetails> { source ->
+                                if (models != null) LessonDetailsScreen(
+                                    viewModel { PathViewModel(checkNotNull(account), models) },
+                                    source.toRoute<LessonDetails>().lessonId,
+                                    { if (nav.active(source)) nav.popBackStack() },
+                                    { nav.open(source, it) })
+                            }
+                            composable<Topics> { source ->
+                                if (models != null) TopicLibrary(viewModel { PathViewModel(checkNotNull(account), models) }) {
+                                    if (nav.active(source)) nav.popBackStack()
+                                }
                             }
                             composable<Statistics> { source ->
                                 if (models == null) Placeholder(R.string.statistics)
@@ -273,7 +292,7 @@ internal fun LexiHost(
                                     if (models == null) lesson(language, finish)
                                     else LessonScreen(viewModel { LearningViewModel(checkNotNull(account),
                                         createSavedStateHandle(), language, models.learning, models.words,
-                                        models.statistics, models.clock, models.ids) }, root.companion, { id, rating ->
+                                        models.statistics, models.clock, models.ids, models, source.toRoute<Learning>().lessonId) }, root.companion, { id, rating ->
                                             finalReaction = rating
                                             finish(id)
                                         }) {

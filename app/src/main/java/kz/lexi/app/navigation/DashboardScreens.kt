@@ -29,12 +29,12 @@ import kz.lexi.feature.statistics.*
 
 @Composable
 internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, learn: (Language) -> Unit,
-                        companion: MascotChoice, picker: () -> Unit) {
+                        companion: MascotChoice, daily: @Composable () -> Unit, picker: () -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm, vm::refresh)
     var choose by remember { mutableStateOf(false) }
     MascotAtmosphere(companion) {
-        HomeContent(state, search, companion = companion, choose = picker, start = {
+        HomeContent(state, search, companion = companion, choose = picker, daily = daily, start = {
             val only = state.available.singleOrNull()
             if (only != null) learn(only) else choose = true
         }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })

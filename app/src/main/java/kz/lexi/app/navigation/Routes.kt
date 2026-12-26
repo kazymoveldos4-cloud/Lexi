@@ -24,7 +24,9 @@ internal sealed interface MainTab
 @Serializable internal data object Search
 @Serializable internal data class LookupDetails(val index: Int)
 @Serializable internal data class WordDetails(val wordId: String)
-@Serializable internal data class Learning(val languageCode: String)
+@Serializable internal data class LessonDetails(val lessonId: String)
+@Serializable internal data object Topics
+@Serializable internal data class Learning(val languageCode: String, val lessonId: String? = null)
 @Serializable internal data class LearningResult(val sessionId: String)
 
 internal sealed interface AuthState {
