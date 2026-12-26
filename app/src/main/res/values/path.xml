@@ -23,7 +23,7 @@
     <string name="path_lesson">%1$s · %2$s</string>
     <string name="path_count">%1$d сөз</string>
     <string name="path_done">%1$d / %2$d сөзге жауап берілді</string>
-    <string name="path_minutes">Шамамен %1$d минут · Карточкалар</string>
+    <string name="path_minutes">Шамамен %1$d минут</string>
     <string name="path_budget">%1$d мин · Қайталау: %2$d · Жаңа сөз: %3$d дейін</string>
     <string name="path_answered">Бүгінгі жауаптар: %1$d</string>
     <string name="path_rule">Келесі сабақ ашылуы үшін әр сөзге бір рет жауап бер. Алдымен мерзімі келген сөздер қайталанады.</string>

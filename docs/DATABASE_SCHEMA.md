@@ -1,4 +1,8 @@
-# Lexi · локальная схема v1 · Stage 2.4
+# Lexi · локальная база Room
+
+Текущая [схема v2](../data/database/schemas/kz.lexi.data.database.LexiDatabase/2.json) содержит десять таблиц. MIGRATION_1_2 сохраняет содержимое семи исходных таблиц и добавляет уникальный индекс review_history(user_id, id) для составной ссылки на событие. exercise_sessions хранит владельца, epoch и связь с занятием. exercise_questions хранит снимок задания, порядок, варианты и черновик. exercise_attempts хранит локальные ответы, порядковые номера попыток и ссылки на начисления. Попытки и время их создания локальны. Серверные ревизии и очередь синхронизации остаются отдельными. [Контракт упражнений](LEARNING_EXERCISES.md).
+
+## Историческая схема v1 · Stage 2.4
 
 Сверено с [экспортом Room v1](../data/database/schemas/kz.lexi.data.database.LexiDatabase/1.json). Identity hash d8a9eb22a101c82cb29641008886df2f. Версия 1 содержит 7 таблиц, 67 колонок, 7 FK и 13 явных индексов. [Контракты](DATA_CONTRACTS.md) и [правила операций](DOMAIN_CONTRACTS.md) остаются источником бизнес-правил.
 

@@ -144,8 +144,14 @@ internal fun LessonDetailsScreen(vm: PathViewModel, id: String, back: () -> Unit
             progress.answered.toFloat() / progress.total)
         LexiCard { lesson.words.forEach { WordLine(it, plan) } }
         Text(stringResource(R.string.path_rule), style = LexiType.caption)
+        var mode by rememberSaveable { mutableStateOf(ExerciseType.Flashcards) }
+        if (lesson == plan.path.current) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExerciseType.entries.forEach { item -> LexiChip(item.label, mode == item, { mode = item }) }
+            }
+        }
         if (lesson == plan.path.current) LexiPrimaryButton(stringResource(R.string.path_start),
-            { vm.add(lesson.words, start = true) }, enabled = !state.busy)
+            { vm.add(lesson.words, start = true, mode = mode) }, enabled = !state.busy)
         else Text(stringArrayResource(R.array.path_status)[lesson.status.ordinal])
     }
 }

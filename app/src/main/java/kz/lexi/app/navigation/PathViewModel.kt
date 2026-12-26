@@ -93,7 +93,7 @@ internal class PathViewModel(session: ScreenSession, private val models: ScreenM
         }
     }
 
-    fun add(entries: List<VocabularyEntry>, start: Boolean = false) {
+    fun add(entries: List<VocabularyEntry>, start: Boolean = false, mode: ExerciseType = ExerciseType.Flashcards) {
         val old = state.value
         val current = old.plan ?: return
         if (old.busy || old.launch != null || entries.isEmpty() || entries.any { it.language != current.language }) return
@@ -109,7 +109,7 @@ internal class PathViewModel(session: ScreenSession, private val models: ScreenM
             val now = models.clock.now()
             val count = models.catalog.add(owner, entries.map { it.word(owner, now) }).get()
             change { it.copy(added = count, busy = false,
-                launch = if (start) Learning(current.language.code, lesson?.id) else null) }
+                launch = if (start) Learning(current.language.code, lesson?.id, mode.name) else null) }
         }
     }
 

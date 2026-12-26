@@ -289,8 +289,26 @@ internal fun LexiHost(
                                             }
                                         }
                                     }
+                                    val route = source.toRoute<Learning>()
+                                    val exercise by produceState<Boolean?>(null,source,account?.key?.epoch) {
+                                        value = when {
+                                            models == null || account == null -> false
+                                            route.lessonId != null || route.mode != ExerciseType.Flashcards.name -> true
+                                            else -> kz.lexi.data.database.ExerciseStore(models.database)
+                                                .active(account.key.owner,account.key.epoch.toString()) != null
+                                        }
+                                    }
                                     if (models == null) lesson(language, finish)
-                                    else LessonScreen(viewModel { LearningViewModel(checkNotNull(account),
+                                    else if (exercise == null) kz.lexi.core.designsystem.LexiLoadingState()
+                                    else if (exercise == true) {
+                                        ExerciseScreen(viewModel { ExerciseSessionViewModel(checkNotNull(account),
+                                            models, source.toRoute<Learning>(), createSavedStateHandle()) },
+                                            home = { if (nav.active(source)) nav.popBackStack<Home>(inclusive = false) },
+                                            study = { if (nav.active(source)) nav.navigate(StudyHub) {
+                                                popUpTo<Home> { inclusive = false }
+                                                launchSingleTop = true
+                                            } })
+                                    } else LessonScreen(viewModel { LearningViewModel(checkNotNull(account),
                                         createSavedStateHandle(), language, models.learning, models.words,
                                         models.statistics, models.clock, models.ids, models, source.toRoute<Learning>().lessonId) }, root.companion, { id, rating ->
                                             finalReaction = rating
