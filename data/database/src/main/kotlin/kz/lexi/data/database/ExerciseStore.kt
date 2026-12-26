@@ -13,6 +13,8 @@ data class ExerciseSnapshot(val session: ExerciseSessionEntity, val questions: L
 /** The supplied review writer participates in the same Room transaction. A rejected review throws. */
 class ExerciseStore(private val db: LexiDatabase) {
     private val dao = db.exerciseDao()
+    fun reviews(owner: UUID) = dao.reviews(owner)
+    fun words(owner: UUID) = dao.words(owner)
     fun facts(owner: UUID) = dao.facts(owner)
     suspend fun practice(owner: UUID, epoch: String, questions: List<UUID>, id: UUID, at: Long, easy: Set<UUID> = emptySet()) = db.withTransaction {
         val rows = questions.mapNotNull { key ->

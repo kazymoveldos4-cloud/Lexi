@@ -86,6 +86,43 @@ class RepositoryIntegrationTest {
         is AppResult.Failure -> error("Unexpected failure: ${error::class.simpleName}")
     }
 
+    @Test fun firstAwardSurvivesOfflineRestore() = runBlocking(Dispatchers.IO) {
+        val preferences = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
+            setOf(LearningInterest.Tech),DailyStudyDuration.Five,MascotChoice())
+        context.startupStore.edit { it[plan(owner)] = OnboardingDraft(OnboardingStep.Plan,preferences).encode() }
+        suspend fun Store.awards(): AwardsState {
+            val key = AuthState.Confirmed(owner,manager.active.value!!.epoch,offline)
+            val models = ScreenModels(users,settings,dictionary,words,learning,stats,clock,IdGenerator.RANDOM,
+                db,PathStorage(context),SessionModule.catalog(scope,local))
+            return withTimeout(15000) {
+                awardsFlow(models,ScreenSession(key,MutableStateFlow<AuthState>(key)),context.startupStore).first()
+            }
+        }
+        try {
+            Store().use { local ->
+                local.auth.signIn("local@example.invalid","test-only-value").ok()
+                assertTrue(local.awards().detected.isEmpty())
+                val word = Word(UUID.randomUUID(),owner,en,"house","үй",RecordMeta(at,at))
+                SaveWordUseCase(local.words,clock)(owner,word).ok()
+                val result = local.awards()
+                assertEquals(listOf(Award.First),result.fresh)
+                assertEquals(1L,result.values[Award.Words])
+                assertEquals(0L,result.values[Award.Hundred])
+                local.words.softDelete(owner,word.id,at).ok()
+            }
+            offline=true
+            Store().use { local ->
+                local.auth.restoreSession().ok()
+                val restored = local.awards()
+                assertTrue(restored.fresh.isEmpty())
+                assertEquals(setOf(Award.First),restored.detected.keys)
+                assertEquals(0L,restored.values[Award.Words])
+                assertEquals(0L,restored.values[Award.Champion])
+            }
+        } finally { context.startupStore.edit { it.remove(plan(owner)) }; vault.clear(); context.deleteDatabase(name) }
+        Unit
+    }
+
     @Test fun sixOfflineSessions() = runBlocking(Dispatchers.IO) {
         val preferences = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
             setOf(LearningInterest.Tech),DailyStudyDuration.entries.first { it.minutes == 5 },MascotChoice())

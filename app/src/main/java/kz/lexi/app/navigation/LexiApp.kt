@@ -112,12 +112,28 @@ internal fun LexiHost(
     val identity = (root as? Root.Main)?.session ?: (root as? Root.Setup)?.session
     key(start, identity?.owner, identity?.epoch) {
         val nav = rememberNavController()
+        var awards by remember { mutableStateOf<AwardsState?>(null) }
+        var notifications by remember { mutableStateOf(emptyList<Award>()) }
+        val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        if (root is Root.Main && models != null && sessionSource != null) {
+            LaunchedEffect(root.session.epoch) {
+                val account = ScreenSession(root.session,sessionSource.state)
+                awardsFlow(models,account,context.startupStore).collect { value ->
+                    if (account.valid()) {
+                        awards = value
+                        notifications = notifications + value.fresh
+                    }
+                }
+            }
+        }
         var finalReaction by remember { mutableStateOf<kz.lexi.core.model.ReviewRating?>(null) }
         kz.lexi.core.designsystem.LexiScaffold(
             choice = (root as? Root.Main)?.companion ?: MascotChoice(),
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             bottomBar = { Tabs(nav, root) },
         ) { padding ->
+            if (notifications.isNotEmpty()) AwardCelebration(notifications) { notifications=emptyList() }
+            CompositionLocalProvider(LocalAwards provides awards) {
             NavHost(nav, startDestination = start, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 when (root) {
                     is Root.Setup -> composable<Onboarding> {
@@ -160,6 +176,7 @@ internal fun LexiHost(
                                 if (models == null) HomePreviewRoute(search, learn)
                                 else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
                                     models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion, {
+                                    AwardSummary("home") { nav.open(source,Awards) }
                                     MistakeBento(viewModel { MistakeNotebookViewModel(checkNotNull(account), models) }) {
                                         nav.open(source, Notebook)
                                     }
@@ -238,6 +255,9 @@ internal fun LexiHost(
                                 else DetailsScreen(viewModel { WordDetailsViewModel(checkNotNull(account),
                                     createSavedStateHandle(), models) }) { if (nav.active(source)) nav.popBackStack() }
                             }
+                            composable<Awards> {
+                                LocalAwards.current?.let { AwardsScreen(it) { nav.popBackStack() } }
+                            }
                             composable<Notebook> { source ->
                                 if (models != null) NotebookScreen(viewModel {
                                     MistakeNotebookViewModel(checkNotNull(account),models)
@@ -268,13 +288,13 @@ internal fun LexiHost(
                                         nav.open(source,Notebook)
                                     }
                                     StatsScreen(viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
-                                    models.learning, models.settings, models.clock) }, root.session.offline) { nav.open(source, LearningResult(it.toString())) }
+                                    models.learning, models.settings, models.clock) }, root.session.offline, awards = { nav.open(source,Awards) }) { nav.open(source, LearningResult(it.toString())) }
                                 }
                             }
                             composable<Profile> { source ->
                                 if (models != null) ProfileScreen(viewModel {
                                     ProfileViewModel(checkNotNull(account), models.users, models, logout)
-                                }, root, { nav.open(source, CompanionPicker) }, { nav.open(source, EditPlan) }) { nav.open(source, Settings) }
+                                }, root, { nav.open(source, CompanionPicker) }, { nav.open(source, EditPlan) }, awards={ nav.open(source,Awards) }) { nav.open(source, Settings) }
                                 else Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
                                     if (root.session.offline) Text(stringResource(R.string.offline_mode))
@@ -349,6 +369,7 @@ internal fun LexiHost(
                     }
                     Root.Loading -> Unit
                 }
+            }
             }
         }
     }

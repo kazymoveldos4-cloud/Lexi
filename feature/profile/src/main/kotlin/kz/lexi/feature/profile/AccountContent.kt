@@ -49,12 +49,13 @@ private fun RowLink(label: String, value: String, enabled: Boolean, lilac: Boole
 
 @Composable
 fun ProfileContent(state: ProfileUiState, study: String, offline: Boolean, error: String?,
-                   send: (ProfileUiAction) -> Unit, settings: () -> Unit, picker: (() -> Unit)? = null, plan: (() -> Unit)? = null) {
+                   send: (ProfileUiAction) -> Unit, settings: () -> Unit, picker: (() -> Unit)? = null, plan: (() -> Unit)? = null, rewards: @Composable () -> Unit = {}) {
     var edit by rememberSaveable(state.savedVersion) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.v4_account_content_profile), Modifier.semantics { heading() }, style = LexiType.heading)
         if (offline) Text(stringResource(R.string.v4_account_content_offline))
+        rewards()
         if (state.loading) LexiLoadingState()
         if (error != null && !edit) LexiErrorState(error, { send(ProfileUiAction.Retry) })
         state.profile?.let { profile ->

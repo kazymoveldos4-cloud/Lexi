@@ -11,8 +11,17 @@ data class AttemptFact(
     val question: UUID, val session: UUID, val removed: Boolean
 )
 
+data class AwardReview(val reviewedAt: java.time.Instant, val xp: Int)
+data class AwardWord(val id: UUID, val language: String, val source: String, val removed: Boolean, val target: String)
+
 @Dao
 internal interface ExerciseDao {
+    @Query("SELECT reviewed_at AS reviewedAt, earned_xp AS xp FROM review_history WHERE user_id=:owner AND deleted_at IS NULL")
+    fun reviews(owner: UUID): kotlinx.coroutines.flow.Flow<List<AwardReview>>
+
+    @Query("SELECT id, language, normalized_text AS source, deleted_at IS NOT NULL AS removed, translation_language AS target FROM words WHERE user_id=:owner")
+    fun words(owner: UUID): kotlinx.coroutines.flow.Flow<List<AwardWord>>
+
     @Query("""
         SELECT q.word_id AS word, w.text AS source, w.translation, w.language, q.mode,
                a.input, a.expected, a.attempted_at AS time, a.correct, a.ordinal,

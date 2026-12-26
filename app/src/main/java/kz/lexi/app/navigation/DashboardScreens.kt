@@ -34,7 +34,7 @@ internal fun HomeScreen(vm: HomeViewModel, study: Language, search: () -> Unit, 
     OnceResumed(vm, vm::refresh)
     var choose by remember { mutableStateOf(false) }
     MascotAtmosphere(companion) {
-        HomeContent(state, search, companion = companion, choose = picker, daily = daily, start = {
+        HomeContent(state.copy(dailyStats=state.dailyStats?.let { it.copy(streakDays=LocalAwards.current?.activity?.current ?: it.streakDays) }), search, companion = companion, choose = picker, daily = daily, start = {
             val only = state.available.singleOrNull()
             if (only != null) learn(only) else choose = true
         }, retry = vm::refresh, errorText = state.error?.let { stringResource(it.messageRes()) })
@@ -97,11 +97,12 @@ internal fun ResultScreen(vm: LearningResultViewModel, companion: MascotChoice, 
 }
 
 @Composable
-internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUID) -> Unit) {
+internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, awards: () -> Unit = {}, result: (UUID) -> Unit) {
     val state by vm.state.collectUiState()
     OnceResumed(vm) { vm.onAction(StatisticsUiAction.Refresh) }
     val error = (state.dailyStats as? LoadState.Error)?.error
-    StatisticsContent(state, offline, error?.let { stringResource(it.messageRes()) }, vm::onAction, filter = {
+    StatisticsContent(state.copy(today=state.today?.let { it.copy(streakDays=LocalAwards.current?.activity?.current ?: it.streakDays) }), offline, error?.let { stringResource(it.messageRes()) }, vm::onAction, filter = {
+        AwardSummary("stats",awards)
         ChooseLanguage(state.language, all = true) { vm.onAction(StatisticsUiAction.Filter(it)) }
     }) {
         state.sessions.forEach { lesson ->
@@ -119,10 +120,10 @@ internal fun StatsScreen(vm: StatisticsViewModel, offline: Boolean, result: (UUI
 }
 
 @Composable
-internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> Unit, plan: () -> Unit, settings: () -> Unit) {
+internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> Unit, plan: () -> Unit, awards: () -> Unit = {}, settings: () -> Unit) {
     val state by vm.state.collectUiState()
-    ProfileContent(state, root.study.localName(), root.session.offline,
-        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings, picker, plan)
+    ProfileContent(state.copy(streak=LocalAwards.current?.activity?.current ?: state.streak), root.study.localName(), root.session.offline,
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, settings, picker, plan, rewards = { AwardSummary("profile",awards) })
 }
 
 @Composable
