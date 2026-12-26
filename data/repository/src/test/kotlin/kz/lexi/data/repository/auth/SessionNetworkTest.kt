@@ -209,4 +209,35 @@ class SessionNetworkTest : SessionVault, LocalAccounts {
         assertEquals(AppResult.Success(null), restarted.maintain())
         assertNull(restarted.active.value)
     }
+
+    @Test fun forbiddenDataDoesNotEndSession() = runBlocking {
+        login()
+        val forbidden = AppResult.Failure(AuthenticationError.FORBIDDEN)
+        assertEquals(forbidden, access.authorized(owner) { _, _ -> forbidden })
+        assertNotNull(saved)
+        assertEquals(owner, manager.active.value?.user?.id)
+        assertEquals(0, rotations)
+    }
+
+    @Test fun replyForPreviousAccountIsDropped() = runBlocking {
+        login()
+        val answer = access.authorized(owner) { _, active ->
+            assertTrue(active())
+            manager.signOut(owner)
+            assertFalse(active())
+            AppResult.Success("private")
+        }
+        assertEquals(rejected, answer)
+        assertNull(saved)
+    }
+
+    @Test fun diagnosticTextHasNoCredentials() = runBlocking {
+        login()
+        val tokens = checkNotNull(saved).tokens
+        val request = Credentials("person@example.invalid", "secret-password")
+        for (text in listOf("$saved", "$tokens", "${manager.active.value}", "$request", "${grant().body()}",
+            "${SupabaseAuth(api, NetworkExecutor(), networkJson(), clock)}"))
+            for (secret in listOf(tokens.access, tokens.refresh, "secret-password", "person@"))
+                assertFalse(text, text.contains(secret))
+    }
 }

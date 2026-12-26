@@ -89,6 +89,9 @@ def run():
             print(sql((root / "review.sql").read_text("utf8")))
             print(sql((root / "finish.sql").read_text("utf8")))
             print(sql((root / "preferences.sql").read_text("utf8")))
+            audit = sql((root.parent / "checks" / "rls_audit.sql").read_text("utf8"))
+            assert len(audit.splitlines()) == 7 and all(line.endswith("|") for line in audit.splitlines()), audit
+            print("PASS access audit")
             # Hold a word lock before stamp() would acquire owner_clock.
             with subprocess.Popen([str(bin_dir / "psql"), "-XqAt", "-v", "ON_ERROR_STOP=1"],
                                   env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as locker:

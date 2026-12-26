@@ -58,3 +58,9 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 select pg_temp.check_ok(count(*)=0,'foreign row hidden') from public.learning_preferences;
 reset role;
 select 'PASS learning preferences';
+
+create table public.privilege_probe (id integer);
+select pg_temp.check_ok(not has_table_privilege('anon','public.privilege_probe','select,insert,update,delete')
+    and not has_table_privilege('authenticated','public.privilege_probe','select,insert,update,delete'), 'default privileges');
+drop table public.privilege_probe;
+select 'PASS default privileges';
