@@ -46,6 +46,12 @@ class SessionManager(
     private var loaded = false
     private var pendingVerification = false
     private var renewedAccess: String? = null
+
+    private class Rotation(val source: String, val result: Deferred<AppResult<Tokens>>)
+    // The server consumes the old token even if the caller is cancelled. The exchange therefore
+    // outlives its caller, and the next check picks up the result. Guarded by refreshLock.
+    private val exchanges = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private var rotation: Rotation? = null
     private val mutable = MutableStateFlow<ActiveAccount?>(null)
     val active = mutable.asStateFlow()
     private val denied = AppResult.Failure(AuthenticationError.UNAUTHORIZED)
@@ -149,9 +155,10 @@ class SessionManager(
     // Refresh only while this same account and navigation epoch are still active.
     suspend fun maintain(): AppResult<User?> = refreshLock.withLock {
         val (ticket, previous) = lock.withLock {
-            val account = mutable.value ?: return AppResult.Success(null)
-            val old = saved ?: return denied
-            if (!pendingVerification && !account.offline && withinGrace(old) && old.tokens.expiresAt > now() + 60) return AppResult.Success(account.user)
+            val account = mutable.value
+            // Without an active account the stored session is still waiting for a successful check.
+            val old = saved ?: return if (account == null) AppResult.Success(null) else denied
+            if (account != null && !pendingVerification && !account.offline && withinGrace(old) && old.tokens.expiresAt > now() + 60) return AppResult.Success(account.user)
             generation to old
         }
         checkSession(ticket, previous)
@@ -184,11 +191,25 @@ class SessionManager(
         }
     }
 
+    private suspend fun rotate(refresh: String): AppResult<Tokens> {
+        val current = rotation?.takeIf { it.source == refresh }
+            ?: Rotation(refresh, exchanges.async { remote.refresh(refresh) }).also { rotation = it }
+        val result = try {
+            current.result.await()
+        } catch (e: CancellationException) {
+            // Keep the exchange only when the caller, not the exchange itself, was cancelled.
+            if (current.result.isCancelled) rotation = null
+            throw e
+        }
+        if (result is AppResult.Failure) rotation = null
+        return result
+    }
+
     private suspend fun checkSession(ticket: Long, previous: SavedSession, force: Boolean = false): AppResult<User?> {
         val old = previous.tokens
         var tokens = old
         if (force || old.expiresAt <= now() + 60) {
-            when (val result = remote.refresh(old.refresh)) {
+            when (val result = rotate(old.refresh)) {
                 is AppResult.Failure -> return failed(ticket, previous, result)
                 is AppResult.Success -> tokens = result.value
             }
@@ -202,6 +223,7 @@ class SessionManager(
                     persist(SavedSession(tokens, previous.verifiedAt, previous.anchor, previous.epoch))
                 }
             }
+            rotation = null
             if (!committed) return storageFailure
         }
         val identity = remote.current(tokens.access)

@@ -86,7 +86,13 @@ class SupabaseAuth(
     override suspend fun login(email: String, password: String) = tokens(call { login(Credentials(email, password)) })
     override suspend fun verify(email: String, code: String, recovery: Boolean) =
         tokens(call { verify(Code(email, code, if (recovery) "recovery" else "signup")) })
-    override suspend fun refresh(token: String) = tokens(call { refresh(Rotation(token)) })
+    override suspend fun refresh(token: String): AppResult<Tokens> {
+        val service = api ?: return AppResult.Failure(UnknownError)
+        return tokens(executor.execute({ response ->
+            // A malformed refresh token is reported as validation_failed and can never succeed later.
+            failure(response).error.let { if (it == NetworkError.OtherHttp(400)) AuthenticationError.UNAUTHORIZED else it }
+        }) { service.refresh(Rotation(token)) })
+    }
     override suspend fun current(access: String): AppResult<UUID> = when (val result = identity(access)) {
         is AppResult.Failure -> result
         is AppResult.Success -> {

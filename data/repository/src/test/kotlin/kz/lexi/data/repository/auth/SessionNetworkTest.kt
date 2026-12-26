@@ -100,7 +100,8 @@ class SessionNetworkTest : SessionVault, LocalAccounts {
     }
 
     @Test fun serverRefusalStillEndsSession() = runBlocking {
-        for (code in listOf("refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired")) {
+        for (code in listOf("refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired",
+            "validation_failed")) {
             onRefresh = ::grant
             login()
             time += 300
@@ -176,5 +177,36 @@ class SessionNetworkTest : SessionVault, LocalAccounts {
         assertNull(saved)
         assertNull(manager.active.value)
         assertEquals(rejected, access.renew(owner, "access0"))
+    }
+
+    @Test fun cancelledCallerDoesNotLoseRotatedPair() = runBlocking {
+        login()
+        time += 300
+        gate = CompletableDeferred()
+        val caller = launch(start = CoroutineStart.UNDISPATCHED) { manager.maintain() }
+        caller.cancelAndJoin()
+        gate.complete(Unit)
+        assertTrue(manager.maintain() is AppResult.Success)
+        assertEquals("refresh1", saved?.tokens?.refresh)
+        assertEquals(1, rotations)
+    }
+
+    @Test fun sessionResumesWhenNetworkReturnsAfterGrace() = runBlocking {
+        login()
+        elapsed += 86_400_000
+        time += 86_400
+        onRefresh = { throw IOException() }
+        val restarted = SessionManager(remote, this@SessionNetworkTest, this@SessionNetworkTest, clock) { BootTime(1, elapsed) }
+        restarted.restore()
+        assertNull(restarted.active.value)
+        restarted.maintain()
+        assertNull(restarted.active.value)
+        onRefresh = ::grant
+        assertTrue(restarted.maintain() is AppResult.Success)
+        assertEquals(owner, restarted.active.value?.user?.id)
+        assertEquals(false, restarted.active.value?.offline)
+        restarted.signOut(owner)
+        assertEquals(AppResult.Success(null), restarted.maintain())
+        assertNull(restarted.active.value)
     }
 }
