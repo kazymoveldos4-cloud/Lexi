@@ -41,7 +41,8 @@ class SyncTest {
         val scope = RepositoryScope(manager)
         val auth = SupabaseAuthRepository(this, manager)
         val words = OfflineWordRepository(scope, local, writes, remoteWords, clock)
-        val sync = OfflineSyncRepository(scope, local, writes, cloud, DatabaseModule.unit(db), clock)
+        var sync = newSync()
+        fun newSync() = OfflineSyncRepository(scope, local, writes, cloud, DatabaseModule.unit(db), clock)
         private var saved: SavedSession? = null
 
         override suspend fun login(email: String, password: String) =
@@ -376,6 +377,38 @@ class SyncTest {
         assertTrue(cloud.words.isEmpty())
         assertTrue(a.words.observeWords(bob, null, "").first().isEmpty())
         assertEquals(1, a.local.sync.batch(alice, RecordKind.WORD, SyncStatus.PENDING, 10).ok().size)
+    }
+
+    @Test fun restartedProcessContinuesInterruptedExchange() = check {
+        val a = Device().login()
+        val word = a.add("house")
+        a.lesson(word.id, word.id)
+        cloud.after = { if (it == "commit" && cloud.events.size == 2) NetworkError.Offline else null }
+        assertTrue(a.sync.sync(alice) is AppResult.Failure)
+        cloud.after = { null }
+        // Everything kept in memory is lost, only Room remains.
+        a.sync = a.newSync()
+        a.sync.sync(alice).ok()
+        assertEquals(20, cloud.xp)
+        assertEquals(20L, a.xp())
+        assertEquals(0, a.waiting())
+        assertNotNull(cloud.sessions.values.single().value.endedAt)
+    }
+
+    @Test fun signingOutStopsExchange() = check {
+        val a = Device().login()
+        repeat(5) { a.add("word$it") }
+        cloud.before = {
+            if (it == "createWord" && cloud.words.size == 2) runBlocking { a.auth.signOut(alice) }
+            null
+        }
+        assertEquals(AppResult.Failure(AuthenticationError.UNAUTHORIZED), a.sync.sync(alice))
+        assertTrue("${cloud.words.size}", cloud.words.size <= 3)
+        cloud.before = { null }
+        a.login()
+        a.sync.sync(alice).ok()
+        assertEquals(5, cloud.words.size)
+        assertEquals(0, a.waiting())
     }
 
     @Test fun largeHistoryIsReadInPages() = check {
