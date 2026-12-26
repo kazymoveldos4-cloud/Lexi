@@ -134,7 +134,7 @@ XP, серия, статистика и план дня вычисляются �
 | Приложение на эмуляторе, API 37 | 61 | 81 | Все прошли |
 | Room на эмуляторе | 42 | 42 | Все прошли |
 | Реальный Supabase без аккаунта | 0 | 3 | Все прошли |
-| Реальный Supabase с двумя аккаунтами | 0 | 8 | Написаны, не запускались: нет аккаунтов |
+| Реальный Supabase с двумя аккаунтами | 0 | 9 | Написаны, не запускались: нет аккаунтов |
 | Lint | 0 ошибок, 34 предупреждения | 0 ошибок, 33 предупреждения | |
 
 `assembleDebug` и `git diff --check` прошли. В одном прогоне вместе со сборкой и lint тест
@@ -204,5 +204,8 @@ M1–M4 обязательны для точного совпадения уст
 | `0dffc86` | fix(network): improve multilingual dictionary reliability |
 | `1c99a5b` | fix(security): harden network and account isolation |
 | `4a7bc65` | test(network): verify offline and multi-device synchronization |
+| `e024e55` | docs(network): complete V4 network integration report |
+| `46c05f2` | docs(database): prepare learning preferences review and rollback |
+| `65c5069` | perf(network): reuse recent dictionary replies |
 
-Этот отчёт добавлен следующим коммитом `docs(network): complete V4 network integration report`.
+Отчёт обновляется отдельными коммитами `docs`.
