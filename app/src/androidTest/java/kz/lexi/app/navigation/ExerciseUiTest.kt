@@ -47,15 +47,20 @@ class ExerciseUiTest {
             ExerciseType.Flashcards -> {
                 ui.onNodeWithText("Жауабын көру").performScrollTo().performClick()
                 ui.onNodeWithText("Жақсы").performScrollTo().performClick()
+                ui.waitForIdle()
                 assertEquals("GOOD",submitted)
             }
             ExerciseType.Quiz,ExerciseType.Listening -> {
                 ui.onNodeWithText("компьютер").performScrollTo().performClick()
+                assertEquals("",submitted)
+                ui.onNodeWithText("Тексеру").performScrollTo().performClick()
+                ui.waitForIdle()
                 assertEquals("компьютер",submitted)
             }
             else -> {
                 ui.onNode(hasSetTextAction()).performScrollTo().performTextInput("computer")
-                ui.onNodeWithText("Жауапты тексеру").performScrollTo().performClick()
+                ui.onNodeWithText("Тексеру").performScrollTo().performClick()
+                ui.waitForIdle()
                 assertEquals("computer",submitted)
             }
         }

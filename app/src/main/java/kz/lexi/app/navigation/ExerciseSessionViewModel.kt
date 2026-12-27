@@ -13,7 +13,7 @@ import org.json.JSONArray
 import kotlin.random.Random
 
 internal data class ExerciseUiState(val snapshot: ExerciseSnapshot? = null, val busy: Boolean = true,
-    val error: AppError? = null, val empty: Boolean = false, val xp: Long = 0) : UiState
+    val error: AppError? = null, val empty: Boolean = false, val xp: Long = 0, val previousInterval: java.time.Duration? = null) : UiState
 
 internal class ExerciseSessionViewModel(session: ScreenSession, private val models: ScreenModels,
     private val route: Learning, private val saved: SavedStateHandle) :
@@ -57,7 +57,9 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
             val word = due[index % due.size]
             val key = UUID.nameUUIDFromBytes("lexi/question/$id/$index".toByteArray())
             val pool = entries.filter { it.language == lang && !AnswerValidator.matches(it.text,word.text,lang.code) }
-            val item = ExerciseGenerator.generate(mode,word.text,word.translation,lang.code,pool.map { it.translation },
+            val item = if (mode == ExerciseType.Blank) ExerciseGenerator.cloze(word.text, word.translation,
+                lang.code, pool.filterNot { AnswerValidator.matches(it.translation,word.translation,"kk") }.map { it.text },
+                Random(key.leastSignificantBits)) else ExerciseGenerator.generate(mode,word.text,word.translation,lang.code,pool.map { it.translation },
                 Random(key.leastSignificantBits))
             ExerciseQuestionEntity(key,owner,id,index,word.id,mode.name,item.prompt,item.expected,
                 JSONArray(item.options).toString(),item.mask,"","open")
@@ -71,7 +73,12 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
     private suspend fun show(snapshot: ExerciseSnapshot) {
         saved["exerciseId"] = snapshot.session.id.toString()
         val xp = snapshot.earnedXp
-        change { ExerciseUiState(snapshot=snapshot,busy=false,xp=xp) }
+        val current = snapshot.current
+        val interval = if (current?.mode == ExerciseType.Flashcards.name &&
+            snapshot.attempts.none { it.questionId == current.id }) {
+            models.learning.progress(owner,current.wordId).get()?.interval
+        } else null
+        change { ExerciseUiState(snapshot=snapshot,busy=false,xp=xp,previousInterval=interval) }
     }
     var played: UUID? = null
     fun answer(question: UUID, ordinal: Int, input: String) {

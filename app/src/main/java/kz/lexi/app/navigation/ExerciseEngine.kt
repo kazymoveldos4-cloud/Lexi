@@ -22,6 +22,32 @@ internal data class GeneratedExercise(val prompt: String, val expected: String,
     val options: List<String> = emptyList(), val mask: String = "")
 
 internal object ExerciseGenerator {
+    // New cloze questions persist both the sentence and option order. Legacy masks still use text input.
+    fun cloze(source: String, translation: String, language: String, pool: List<String>, random: Random): GeneratedExercise {
+        val example = when (language) {
+            "en" -> when (AnswerValidator.normalize(source,language)) {
+                "school" -> "We go to ___ to learn."
+                "pencil" -> "I draw with a ___."
+                "book" -> "I read a ___ before bed."
+                "computer" -> "I type on my ___."
+                "water" -> "Please fill my glass with ___."
+                else -> null
+            }
+            else -> null
+        }
+        val sentence = example ?: when (language) {
+            "es" -> "«$translation» se dice «___» en español."
+            "fr" -> "« $translation » se dit « ___ » en français."
+            "de" -> "„$translation“ heißt auf Deutsch „___“."
+            "tr" -> "«$translation» Türkçede «___» demektir."
+            "ko" -> "‘$translation’은 한국어로 ‘___’입니다."
+            else -> "The English word for «$translation» is ___."
+        }
+        val others = pool.filterNot { AnswerValidator.matches(it,source,language) }
+            .distinctBy { AnswerValidator.normalize(it,language) }.shuffled(random).take(3)
+        return GeneratedExercise(translation,source,(others + source).shuffled(random),sentence)
+    }
+
     fun generate(type: ExerciseType, source: String, translation: String, language: String,
                  distractors: List<String>, random: Random): GeneratedExercise {
         if (type == ExerciseType.Quiz || type == ExerciseType.Listening) {

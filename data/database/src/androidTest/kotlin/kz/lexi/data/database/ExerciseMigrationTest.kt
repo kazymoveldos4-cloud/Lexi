@@ -50,6 +50,42 @@ class ExerciseMigrationTest {
 }
 
 class ExerciseTransactionTest {
+    @Test fun completeAllModesAndReadXpTwice() = checkRoom {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        for (mode in listOf("Flashcards","Writing","Listening","Dictation","Quiz","Blank")) {
+            val db = Room.inMemoryDatabaseBuilder(context,LexiDatabase::class.java).build()
+            try {
+                val w = word(101)
+                db.seed(w)
+                val store = ExerciseStore(db)
+                val id = UUID.randomUUID()
+                val key = UUID.randomUUID()
+                val row = ExerciseSessionEntity(id,a,"epoch","en",1,null,session().id,0,null,"open")
+                val q = ExerciseQuestionEntity(key,a,id,0,w.id,mode,"сөз","word","[]","","","open")
+                store.create(row,listOf(q))
+                var writes = 0
+                repeat(2) {
+                    store.answer(a,id,"epoch",key,0,if(mode=="Flashcards") "GOOD" else "word",true,now,{true}) { _,eventId ->
+                        writes++
+                        db.reviewHistoryDao().insert(a,event(1,w,xp=10).copy(id=eventId))
+                        db.wordProgressDao().insert(a,progress(w))
+                    }
+                }
+                var finishes = 0
+                repeat(2) {
+                    store.advance(a,id,"epoch",key,now.toEpochMilli(),{true}) { finishes++ }
+                    val result = checkNotNull(store.read(a,id,"epoch"))
+                    assertNull(result.current)
+                    assertNotNull(result.session.endedAt)
+                    assertEquals(1,result.attempts.size)
+                    assertEquals(10L,result.earnedXp)
+                }
+                assertEquals(1,writes)
+                assertEquals(1,finishes)
+            } finally { db.close() }
+        }
+    }
+
     @Test fun rollbackRaceReplayReopenAndIsolation() = checkRoom {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "attempt-"+UUID.randomUUID()
