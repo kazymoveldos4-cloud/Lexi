@@ -68,7 +68,7 @@ internal fun OnboardingRoute(
         }
     }
     androidx.activity.compose.BackHandler { vm.onAction(OnboardingUiAction.Back) }
-    PersonalizedOnboarding(state, editing, vm::onAction)
+    PersonalizedOnboarding(state, editing, vm::onAction, if (editing) null else back)
 }
 
 @Composable

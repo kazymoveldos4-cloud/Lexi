@@ -15,13 +15,13 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun LexiScaffold(choice: MascotChoice, contentWindowInsets: WindowInsets,
-                 bottomBar: @Composable () -> Unit, content: @Composable (PaddingValues) -> Unit) {
+                 bottomBar: @Composable () -> Unit, statusFill: Color? = null, content: @Composable (PaddingValues) -> Unit) {
     LexiTheme(choice) {
         val surface = Adaptive.Canvas
         val top = androidx.compose.animation.animateColorAsState(LexiGradient.top(choice.type, choice.isDark()), tween(LexiMotion.Carousel))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.matchParentSize()) {
-                drawRect(Brush.verticalGradient(listOf(top.value, surface),
+                if (statusFill != null) drawRect(statusFill) else drawRect(Brush.verticalGradient(listOf(top.value, surface),
                     endY = size.height * LexiGradient.fadeEnd))
             }
             Scaffold(Modifier.widthIn(max = LexiSpace.maxContent), containerColor = Color.Transparent,

@@ -131,6 +131,13 @@ internal fun LexiHost(
             choice = (root as? Root.Main)?.companion ?: MascotChoice(),
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             bottomBar = { Tabs(nav, root) },
+            statusFill = when {
+                root == Root.Auth && currentForm.step == AuthStep.Welcome ->
+                    if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF101010)
+                    else androidx.compose.ui.graphics.Color.White
+                root == Root.Auth || root is Root.Setup -> androidx.compose.ui.graphics.Color(0xFF2694FA)
+                else -> null
+            },
         ) { padding ->
             if (notifications.isNotEmpty()) AwardCelebration(notifications) { notifications=emptyList() }
             CompositionLocalProvider(LocalAwards provides awards) {
@@ -139,13 +146,8 @@ internal fun LexiHost(
                     is Root.Setup -> composable<Onboarding> {
                         val account = sessionSource?.let { ScreenSession(root.session, it.state) }
                         var confirm by remember { mutableStateOf(false) }
-                        Column(Modifier.fillMaxSize()) {
-                            TextButton({ confirm = true }, Modifier.align(androidx.compose.ui.Alignment.End)) {
-                                Text(stringResource(R.string.logout))
-                            }
-                            OnboardingRoute(setupRepository, { confirm = true }) {
-                                // Only the committed DataStore record can open Main.
-                            }
+                        OnboardingRoute(setupRepository, { confirm = true }) {
+                            // Only the committed DataStore record can open Main.
                         }
                         if (confirm) AlertDialog(onDismissRequest = { confirm = false },
                             title = { Text(stringResource(R.string.setup_logout)) },
@@ -157,10 +159,9 @@ internal fun LexiHost(
                     }
                     Root.Auth -> navigation<AuthGraph>(startDestination = SignIn) {
                         composable<SignIn> {
-                            androidx.activity.compose.BackHandler(currentForm.step != AuthStep.Login) {
-                                send(AuthUiAction.Open(AuthStep.Login))
+                            AuthPanel(currentForm, stringResource(R.string.sign_in), stringResource(R.string.sign_up), send) { enabled, back ->
+                                androidx.activity.compose.BackHandler(enabled, back)
                             }
-                            AuthPanel(currentForm, stringResource(R.string.sign_in), stringResource(R.string.sign_up), send)
                         }
                     }
                     is Root.Main -> {

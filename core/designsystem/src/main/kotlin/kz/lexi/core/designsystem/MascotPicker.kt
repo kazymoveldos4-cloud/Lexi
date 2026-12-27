@@ -50,6 +50,7 @@ fun MascotAtmosphere(choice: MascotChoice, content: @Composable (MascotPalette) 
 fun MascotPicker(
     initial: MascotChoice, onConfirm: (MascotChoice) -> Unit, onBack: () -> Unit,
     saving: Boolean = false, error: Boolean = false,
+    progress: String? = null, logout: (() -> Unit)? = null,
     characterOnly: Boolean = false, confirmLabel: String? = null,
     onSettled: ((MascotChoice) -> Unit)? = null,
 ) {
@@ -60,9 +61,10 @@ fun MascotPicker(
     val scope = rememberCoroutineScope()
     var theme by rememberSaveable { mutableStateOf(initial.theme) }
     val choice = MascotChoice(types[pager.currentPage % types.size], theme)
-    LaunchedEffect(pager.settledPage) {
+    LaunchedEffect(pager.settledPage, theme) {
         val settled = types[pager.settledPage % types.size]
-        if (characterOnly && settled != initial.type) onSettled?.invoke(initial.copy(type = settled))
+        val updated = MascotChoice(settled, theme)
+        if (updated != initial) onSettled?.invoke(updated)
     }
     fun select(index: Int) {
         val target = nearestMascotPage(pager.currentPage, index, types.size)
@@ -76,8 +78,13 @@ fun MascotPicker(
     MascotAtmosphere(choice) { palette ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            TextButton(onBack, Modifier.align(Alignment.Start).padding(start = 12.dp), enabled = !saving) {
-                Text(stringResource(R.string.v4_mascot_picker_back), color = palette.ink)
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onBack, enabled = !saving) {
+                    Text(stringResource(R.string.v4_mascot_picker_back), color = palette.ink)
+                }
+                if (logout != null) TextButton(logout, enabled = !saving) { Text("Шығу", color = palette.ink) }
+                if (progress != null) Text(progress, style = LexiType.label)
             }
             Text(stringResource(R.string.v4_mascot_picker_title), Modifier.padding(16.dp).semantics { heading() }, style = LexiType.heading.copy(fontSize = 30.sp, lineHeight = 38.sp))
             BoxWithConstraints(Modifier.widthIn(max = 510.dp).fillMaxWidth().padding(vertical = 48.dp)) {

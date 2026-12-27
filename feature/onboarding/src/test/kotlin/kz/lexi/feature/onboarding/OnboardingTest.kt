@@ -73,7 +73,7 @@ class OnboardingTest {
         assertEquals(Language.KOREAN, vm.state.value.selectedLanguage)
         assertEquals(ProficiencyLevel.Unknown, vm.state.value.draft.answers.level)
         send(OnboardingUiAction.Time(DailyStudyDuration.Ten))
-        repeat(3) { send(OnboardingUiAction.Continue) }
+        repeat(2) { send(OnboardingUiAction.Continue) }
         assertEquals(OnboardingStep.Plan, vm.state.value.draft.step)
         repeat(2) { send(OnboardingUiAction.Continue) }
         send(OnboardingUiAction.Select("es"))

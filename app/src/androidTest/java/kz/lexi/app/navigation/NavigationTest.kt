@@ -29,12 +29,13 @@ class NavigationTest {
                 })
             }
         }
-        ui.onNodeWithText("Бастау").assertDoesNotExist()
+        ui.onNodeWithText("Бастау").assertExists()
+        tap(R.string.sign_in)
         ui.waitForIdle()
-        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
         ui.onNodeWithText("Қош келдің!").assertExists()
         tap(R.string.sign_up)
-        text(R.string.sign_up).assertIsDisplayed()
+        ui.onNodeWithText("Құпиясөзді растау").performScrollTo().assertIsDisplayed()
         tap(R.string.sign_in)
         text(R.string.sign_in).performScrollTo().assertIsDisplayed()
         text(R.string.home).assertDoesNotExist()
@@ -44,19 +45,19 @@ class NavigationTest {
         val session = AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID())
         var root by mutableStateOf<Root>(Root.Setup(session))
         ui.setContent { LexiHost(root, logout = { root = Root.Auth }) }
-        ui.onNodeWithText("English").performScrollTo().performClick()
+        ui.onNodeWithText("Ағылшын тілі").performScrollTo().performClick()
         ui.onNodeWithText("Жалғастыру").performScrollTo().performClick()
-        ui.onNodeWithText("Білмеймін").assertExists()
+        ui.onNodeWithText("Деңгейімді білмеймін").assertExists()
         text(R.string.logout).performClick()
         ui.onAllNodesWithText(context.getString(R.string.logout)).onLast().performClick()
         ui.waitForIdle()
         text(R.string.sign_in).assertExists()
-        ui.onNodeWithText("Білмеймін").assertDoesNotExist()
+        ui.onNodeWithText("Деңгейімді білмеймін").assertDoesNotExist()
         ui.runOnIdle { root = Root.Setup(session.copy(owner = UUID.randomUUID())) }
-        ui.onNodeWithText("English").assertIsNotSelected()
+        ui.onNodeWithText("Ағылшын тілі").assertIsNotSelected()
         ui.runOnIdle { root = rootFor(true, AuthState.LoggedOut) }
         text(R.string.sign_in).assertExists()
-        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
     }
 
     @Test fun accountChangeAndLogoutDiscardProtectedScreens() {

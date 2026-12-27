@@ -22,10 +22,10 @@ class NetworkRuntimeTest {
         @GET suspend fun load(@Url url: String): Response<List<String>>
     }
 
-    @Test fun signedOutLaunchOpensLoginDirectly() {
-        ui.waitUntil(15_000) { ui.onAllNodesWithText("Қош келдің!").fetchSemanticsNodes().isNotEmpty() }
+    @Test fun signedOutLaunchOpensWelcome() {
+        ui.waitUntil(15_000) { ui.onAllNodesWithText("Бастау").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Кіру").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Бастау").assertDoesNotExist()
+        ui.onNodeWithText("Бастау").assertExists()
         ui.onNodeWithText("English").assertDoesNotExist()
     }
 
@@ -38,14 +38,14 @@ class NetworkRuntimeTest {
             ui.onNodeWithText(text).performScrollTo().performClick()
             ui.waitForIdle()
         }
-        ui.waitUntil(15_000) { has("Қош келдің!") }
-        tap("Тіркелу")
+        ui.waitUntil(15_000) { has("Бастау") }
+        tap("Бастау")
         val address = "recreate@example.invalid"
         ui.onNodeWithContentDescription("Электрондық пошта").performTextInput(address)
         ui.activityRule.scenario.recreate()
-        ui.waitUntil(15_000) { has("Тіркелгіні жасау") }
+        ui.waitUntil(15_000) { has("Құпиясөзді растау") }
         ui.onNodeWithContentDescription("Электрондық пошта").assertTextContains(address)
-        ui.onNodeWithText("Тіркелгіні жасау").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Құпиясөзді растау").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun publicGraphRejectsOriginChangeBeforeTransport() {

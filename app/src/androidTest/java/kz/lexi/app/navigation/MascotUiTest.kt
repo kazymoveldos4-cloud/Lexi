@@ -68,6 +68,26 @@ class MascotUiTest {
         ui.onNodeWithText("Ашық").assertIsSelected()
     }
 
+    @Test fun neighboursWrapAndAllPalettesRender() {
+        ui.setContent { LexiTheme { MascotPicker(MascotChoice(), {}, {}) } }
+        fun neighbour(x: Float, expected: String) {
+            ui.onNodeWithTag("mascot-pager").performTouchInput { click(Offset(width * x, centerY)) }
+            ui.mainClock.advanceTimeBy(1200)
+            ui.onNodeWithText(expected).assertIsDisplayed()
+        }
+        neighbour(.08f, "Luna")
+        neighbour(.92f, "Ocean")
+        for ((mode, label) in listOf("System" to "Жүйе", "Light" to "Ашық", "Dark" to "Қараңғы")) {
+            ui.onNodeWithText(label).performScrollTo().performClick().assertIsSelected()
+            for (type in MascotType.entries) {
+                ui.onNode(hasContentDescription(type.name) and (isSelected() or isNotSelected())).performClick()
+                ui.mainClock.advanceTimeBy(1000)
+                ui.onNodeWithText(type.name).assertIsDisplayed()
+                capture("$mode-$type")
+            }
+        }
+    }
+
     @Test fun reactionsCompleteOnTheAnimationClock() {
         val actor = MascotAnimationController()
         ui.mainClock.autoAdvance = false

@@ -13,23 +13,26 @@ import org.xmlpull.v1.XmlPullParser
 import kotlin.math.abs
 
 // Home / V4 Polish exports share a 128-unit crop and six ordered paths.
-internal class MascotArtwork(resources: Resources, type: MascotType) {
+internal class MascotArtwork(resources: Resources, resource: Int) {
     private val paths = ArrayList<Path>(6)
     private val body: Brush
     private val ink = Color(0xFF17232D)
-    private val stroke = Stroke(4.46667f, cap = StrokeCap.Round)
+    private var stroke = Stroke()
 
     init {
         val parser = Xml.newPullParser()
         val stops = mutableListOf<Int>()
         val matrix = Matrix()
-        resources.openRawResource(type.artwork).use { stream ->
+        resources.openRawResource(resource).use { stream ->
             parser.setInput(stream, "UTF-8")
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 fun attr(key: String) = requireNotNull(parser.getAttributeValue(null, key))
                 when (parser.name) {
-                    "path" -> paths += PathParser().parsePathString(attr("d")).toPath()
+                    "path" -> {
+                        paths += PathParser().parsePathString(attr("d")).toPath()
+                        if (paths.size == 6) stroke = Stroke(attr("stroke-width").toFloat(), cap = StrokeCap.Round)
+                    }
                     "stop" -> stops += android.graphics.Color.parseColor(attr("stop-color"))
                     "radialGradient" -> {
                         val (x, y, rx, ry) = attr("gradientTransform")
@@ -44,6 +47,22 @@ internal class MascotArtwork(resources: Resources, type: MascotType) {
         check(paths.size == 6 && stops.size == 2)
         body = ShaderBrush(RadialGradient(0f, 0f, 1f, stops.first(), stops.last(),
             Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) })
+    }
+
+    fun drawEntry(scope: DrawScope, blink: Float, welcome: Boolean) = with(scope) {
+        val factor = size.width / 393f
+        scale(factor, factor, Offset.Zero) {
+            translate(0f, if (welcome) -350f else 0f) {
+                drawPath(paths[0], body)
+                for (i in 1..2) {
+                    scale(1f, (1f - blink).coerceAtLeast(.1f), paths[i].getBounds().center) {
+                        drawPath(paths[i], ink)
+                        if (blink < .9f) drawPath(paths[i + 2], Color.White, alpha = .65f)
+                    }
+                }
+                drawPath(paths[5], ink, style = stroke)
+            }
+        }
     }
 
     fun draw(scope: DrawScope, blink: Float, gaze: Float, smile: Float) = with(scope) {

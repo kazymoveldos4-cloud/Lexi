@@ -42,18 +42,21 @@ class EntryScreensTest {
     private fun finishPlan() {
         tap("Жалғастыру")
         capture("LevelLight")
-        tap("Білмеймін")
+        tap("Деңгейімді білмеймін")
         tap("Жалғастыру")
+        capture("Goals")
         tap("Оқу")
         tap("Жалғастыру")
-        tap("Музыка")
-        tap("Спорт")
+        capture("Interests")
+        tap("Кино және музыка")
+        tap("Спорт және ойындар")
         tap("Жалғастыру")
+        capture("Time")
         tap("10 минут")
         tap("Жалғастыру")
-        tap("Жалғастыру")
+        capture("Companion")
         tap("Қараңғы")
-        tap("Жалғастыру")
+        tap("Таңдауды сақтау")
         capture("PlanDark")
         tap("Оқуды бастау")
     }
@@ -67,15 +70,15 @@ class EntryScreensTest {
                 }
             }
         }
-        tap("English")
+        tap("Ағылшын тілі")
         tap("Жалғастыру")
-        tap("Білмеймін")
+        tap("Деңгейімді білмеймін")
         tap("Жалғастыру")
         tap("Оқу")
         tap("Жалғастыру")
         tap("Өткізіп жіберу")
         tap("15 минут")
-        tap("Артқа")
+        ui.onNodeWithContentDescription("Артқа").performScrollTo().performClick()
         tap("Жалғастыру")
         ui.onNodeWithText("15 минут").performScrollTo().assertIsSelected().assertHeightIsAtLeast(48.dp)
     }
@@ -106,13 +109,18 @@ class EntryScreensTest {
             }
         }
         ui.waitForIdle()
-        ui.onNodeWithText("Бастау").assertDoesNotExist()
-        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.onNodeWithText("Бастау").assertExists()
+        capture("welcome")
+        tap("Бастау")
+        ui.onNodeWithText("Құпиясөзді растау").assertExists()
+        tap("Кіру")
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
         capture("signin")
         tap("Тіркелу")
         capture("signup")
         androidx.test.espresso.Espresso.pressBack()
         ui.waitForIdle()
+        tap("Кіру")
         ui.onNodeWithText("Қош келдің!").assertExists()
         tap("Құпиясөзді ұмыттың ба?")
         capture("recovery")
@@ -125,18 +133,22 @@ class EntryScreensTest {
             capture(name)
         }
         show(AuthUiState(step = AuthStep.Reset), "reset")
-        show(AuthUiState(loading = true), "loading")
+        ui.onNodeWithContentDescription("Растау коды").performTextInput(digits.concatToString())
+        tap("Растау")
+        ui.onNodeWithText("Сақтау").assertExists()
+        capture("new-password")
+        show(AuthUiState(step = AuthStep.Login, loading = true), "loading")
         ui.onNodeWithText("Кіру").assertIsNotEnabled()
-        show(AuthUiState(error = NetworkError.Offline), "error")
+        show(AuthUiState(step = AuthStep.Login, error = NetworkError.Offline), "error")
         ui.onNodeWithText("Интернет байланысын тексеріңіз.").assertExists()
         show(AuthUiState(step = AuthStep.Verify), "otp")
         ui.onNodeWithContentDescription("Растау коды").performTextInput(digits.concatToString())
         tap("Растау")
         assertTrue(submitted)
-        ui.onNodeWithText("English").assertDoesNotExist()
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
         ui.runOnIdle { root = rootFor(true, session) }
         ui.onNodeWithText("Жалғастыру").assertIsNotEnabled()
-        for (name in listOf("English", "Deutsch", "Français", "Türkçe", "한국어", "Español", "English")) {
+        for (name in listOf("Ағылшын тілі", "Неміс тілі", "Француз тілі", "Түрік тілі", "Корей тілі", "Испан тілі", "Ағылшын тілі")) {
             tap(name)
             ui.onNodeWithText(name).assertIsSelected().assertHeightIsAtLeast(48.dp)
         }
@@ -148,9 +160,30 @@ class EntryScreensTest {
         digits.fill('\u0000')
     }
 
+    @Test fun darkFormsAndWidePhone() {
+        var step by mutableStateOf(AuthStep.Welcome)
+        ui.setContent {
+            val config = android.content.res.Configuration(androidx.compose.ui.platform.LocalConfiguration.current)
+            config.uiMode = (config.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides config,
+                LocalDensity provides Density(2.4f, 1f)) {
+                Box(Modifier.width(430.dp)) {
+                    LexiTheme { AuthPanel(AuthUiState(step = step), "Кіру", "Тіркелу", {}) }
+                }
+            }
+        }
+        for (target in AuthStep.entries) {
+            ui.runOnIdle { step = target }
+            ui.waitForIdle()
+            ui.onAllNodes(hasClickAction()).onFirst().assertExists()
+            capture("night-$target")
+        }
+    }
+
     @Test fun compactAndWideLayoutsKeepActionsReachable() {
         var scale by mutableFloatStateOf(1f)
-        var form by mutableStateOf(AuthUiState())
+        var form by mutableStateOf(AuthUiState(step = AuthStep.Login))
         ui.setContent {
             CompositionLocalProvider(LocalDensity provides Density(
                 if (scale == 1f) 1.5f else LocalDensity.current.density, scale,
@@ -167,7 +200,7 @@ class EntryScreensTest {
         for (factor in listOf(1f, 1.3f, 1.5f)) {
             ui.runOnIdle { scale = factor }
             tap("Тіркелу")
-            ui.onNodeWithText("Тіркелгіні жасау").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            ui.onNode(hasText("Тіркелу") and hasClickAction()).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             tap("Кіру")
             ui.onNodeWithText("Қош келдің!").performScrollTo().assertIsDisplayed()
         }

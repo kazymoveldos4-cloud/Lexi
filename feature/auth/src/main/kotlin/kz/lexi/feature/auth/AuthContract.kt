@@ -5,12 +5,13 @@ import kz.lexi.core.common.ValidationError
 import kz.lexi.core.presentation.UiAction
 import kz.lexi.core.presentation.UiState
 
-enum class AuthStep { Login, Register, Forgot, Verify, Reset }
+enum class AuthStep { Welcome, Login, Register, Forgot, Verify, Reset }
 
 data class AuthUiState(
-    val step: AuthStep = AuthStep.Login,
+    val step: AuthStep = AuthStep.Welcome,
     val notice: Int? = null,
     val email: String = "",
+    val resendSeconds: Int = 0,
     val loading: Boolean = false,
     val validation: ValidationError? = null,
     val error: AppError? = null,

@@ -18,13 +18,28 @@ internal class AuthViewModel @Inject constructor(private val auth: AuthRepositor
     private val mutable = MutableStateFlow(AuthUiState())
     val state = mutable.asStateFlow()
 
+    private var timer: kotlinx.coroutines.Job? = null
+
+    private fun cooldown() {
+        timer?.cancel()
+        timer = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            for (seconds in 60 downTo 1) {
+                mutable.update { it.copy(resendSeconds = seconds) }
+                kotlinx.coroutines.delay(1000)
+            }
+            mutable.update { it.copy(resendSeconds = 0) }
+        }
+    }
+
     fun clearForm() {
+        timer?.cancel()
         mutable.value = AuthUiState()
     }
 
     fun submit(action: AuthUiAction) {
         val old = state.value
-        if (old.loading) {
+        val resending = action == AuthUiAction.Resend || action == AuthUiAction.SendRecovery
+        if (old.loading || resending && old.resendSeconds > 0) {
             action.wipe()
             return
         }
@@ -33,7 +48,7 @@ internal class AuthViewModel @Inject constructor(private val auth: AuthRepositor
             return
         }
         if (action is AuthUiAction.Open) {
-            mutable.value = AuthUiState(email = old.email, step = action.step)
+            mutable.value = AuthUiState(email = old.email, step = action.step, resendSeconds = old.resendSeconds)
             return
         }
         val email = old.email.trim()
@@ -50,20 +65,22 @@ internal class AuthViewModel @Inject constructor(private val auth: AuthRepositor
                     else -> return@launch
                 }
                 val error = (result as? AppResult.Failure)?.error
-                val next = AuthUiState(email = email)
+                val next = AuthUiState(email = email, resendSeconds = state.value.resendSeconds)
                 if (!mutable.value.loading) return@launch
                 mutable.value = when {
                     error == AuthenticationError.FORBIDDEN && action is AuthUiAction.SignIn ->
                         next.copy(step = AuthStep.Verify, notice = R.string.v4_auth_view_model_confirm)
-                    error != null -> old.copy(loading = false, error = error, notice = null)
+                    error != null -> old.copy(loading = false, error = error, notice = null, resendSeconds = state.value.resendSeconds)
                     action is AuthUiAction.SignUp || action == AuthUiAction.Resend ->
                         next.copy(step = AuthStep.Verify, notice = R.string.v4_auth_view_model_verification)
                     action == AuthUiAction.SendRecovery ->
                         next.copy(step = AuthStep.Reset, notice = R.string.v4_auth_view_model_recovery)
                     action is AuthUiAction.Reset ->
-                        next.copy(notice = R.string.v4_auth_view_model_changed)
+                        next.copy(step = AuthStep.Login, notice = R.string.v4_auth_view_model_changed)
                     else -> AuthUiState()
                 }
+                if (error == NetworkError.RateLimited || error == null &&
+                    (action is AuthUiAction.SignUp || action == AuthUiAction.SendRecovery || resending)) cooldown()
             } finally {
                 action.wipe()
                 mutable.update { it.copy(loading = false) }

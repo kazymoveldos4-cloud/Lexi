@@ -22,17 +22,33 @@ import kotlin.random.Random
 
 private const val Tau = 6.2831853f
 
+enum class MascotFrame { Full, Welcome, Auth, Plan }
+
 @Composable
 fun LexiMascot(
     type: MascotType,
     modifier: Modifier = Modifier,
     controller: MascotAnimationController = remember(type) { MascotAnimationController() },
     active: Boolean = true,
+    frame: MascotFrame = MascotFrame.Full,
     reducedMotion: Boolean = !ValueAnimator.areAnimatorsEnabled(),
     onTap: (() -> Unit)? = { controller.send(MascotEvent.Tap) },
 ) {
     val resources = LocalResources.current
-    val art = remember(type, resources) { MascotArtwork(resources, type) }
+    val art = remember(type, resources, frame) {
+        MascotArtwork(resources, when (frame) {
+            MascotFrame.Full -> type.artwork
+            MascotFrame.Auth -> R.raw.entry_auth
+            MascotFrame.Welcome -> R.raw.entry_welcome
+            MascotFrame.Plan -> when (type) {
+                MascotType.Ocean -> R.raw.entry_plan_ocean
+                MascotType.Bloom -> R.raw.entry_plan_bloom
+                MascotType.Mint -> R.raw.entry_plan_mint
+                MascotType.Sunny -> R.raw.entry_plan_sunny
+                MascotType.Luna -> R.raw.entry_plan_luna
+            }
+        })
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val reaction = remember(controller, type) { Animatable(0f) }
     val blink = remember(controller, type) { Animatable(0f) }
@@ -52,7 +68,7 @@ fun LexiMascot(
                 blink.snapTo(0f)
                 coroutineScope {
                     if (speed > 0f) {
-                        launch {
+                        if (frame == MascotFrame.Full) launch {
                             var last = 0L
                             while (isActive) {
                                 withInfiniteAnimationFrameNanos { frame ->
@@ -94,7 +110,7 @@ fun LexiMascot(
         val t = reaction.value
         val pulse = sin(t * Tau / 2).coerceAtLeast(0f)
         val sleep = pose == MascotState.Sleep
-        val wave = sin(phase * Tau * if (sleep) .5f else 1f)
+        val wave = if (frame != MascotFrame.Full) 0f else sin(phase * Tau * if (sleep) .5f else 1f)
         val base = 1f + wave * if (sleep) .018f else .009f
         val amount = if (reducedMotion) 0f else pulse
         translationY = (if (sleep) 1.5f else (size.height / density * .06f).coerceIn(6f, 8f)) * density * wave
@@ -150,6 +166,7 @@ fun LexiMascot(
             drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
                 listOf(type.accent.copy(alpha = .65f * pulse), type.accent.copy(alpha = 0f))))
         }
-        art.draw(this, closed, gaze, smile)
+        if (frame == MascotFrame.Full) art.draw(this, closed, gaze, smile)
+        else art.drawEntry(this, closed, frame == MascotFrame.Welcome)
     }
 }

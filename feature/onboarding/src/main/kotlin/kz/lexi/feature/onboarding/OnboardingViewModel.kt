@@ -93,6 +93,8 @@ sealed interface OnboardingUiAction : UiAction {
     data class Goal(val value: LearningGoal) : OnboardingUiAction
     data class Interest(val value: LearningInterest) : OnboardingUiAction
     data class Time(val value: DailyStudyDuration) : OnboardingUiAction
+    data class Group(val members: Set<LearningInterest>) : OnboardingUiAction
+    data class ConfirmAppearance(val value: MascotChoice) : OnboardingUiAction
     data class Appearance(val value: MascotChoice) : OnboardingUiAction
     data object Continue : OnboardingUiAction
     data object Back : OnboardingUiAction
@@ -131,7 +133,10 @@ class OnboardingViewModel(
     private suspend fun restore() {
         try {
             val restored = if (repository == null) OnboardingDraft.decode(saved["draft"]) else repository.load()
-            mutable.value = OnboardingUiState(restored ?: OnboardingDraft())
+            mutable.value = OnboardingUiState(when (restored?.step) {
+                OnboardingStep.Style -> restored.copy(step = OnboardingStep.Character)
+                else -> restored ?: OnboardingDraft()
+            })
         } catch (_: IOException) { mutable.value = OnboardingUiState(loading = true, failed = true) }
     }
 
@@ -148,21 +153,25 @@ class OnboardingViewModel(
             OnboardingUiAction.Back -> if (index == 0) {
                 events.send(OnboardingEffect.Exit)
                 return
-            } else d.copy(step = OnboardingStep.entries[index - 1])
+            } else d.copy(step = if (d.step == OnboardingStep.Plan) OnboardingStep.Character else OnboardingStep.entries[index - 1])
             OnboardingUiAction.Continue -> {
                 if (!d.ready) {
                     mutable.value = old.copy(invalidSelection = true)
                     return
                 }
-                if (submit) d else d.copy(step = OnboardingStep.entries[index + 1])
+                if (submit) d else d.copy(step = if (d.step == OnboardingStep.Character) OnboardingStep.Plan else OnboardingStep.entries[index + 1])
             }
             OnboardingUiAction.Skip -> if (d.step == OnboardingStep.Interests)
                 d.copy(step = OnboardingStep.Time, answers = a.copy(interests = emptySet())) else return
+            is OnboardingUiAction.ConfirmAppearance -> if (d.step == OnboardingStep.Character)
+                d.copy(step = OnboardingStep.Plan, answers = a.copy(choice = action.value)) else return
             OnboardingUiAction.Retry -> d
             else -> d.copy(answers = when (action) {
                 is OnboardingUiAction.Select -> a.copy(language = Language.fromCode(action.code)?.takeIf { it in Language.studyLanguages })
                 is OnboardingUiAction.Level -> a.copy(level = action.value)
                 is OnboardingUiAction.Goal -> a.copy(goals = a.goals.toggle(action.value))
+                is OnboardingUiAction.Group -> a.copy(interests = if (action.members.any(a.interests::contains))
+                    a.interests - action.members else a.interests + action.members)
                 is OnboardingUiAction.Interest -> a.copy(interests = a.interests.toggle(action.value))
                 is OnboardingUiAction.Time -> a.copy(time = action.value)
                 is OnboardingUiAction.Appearance -> a.copy(choice = action.value)
