@@ -16,21 +16,21 @@
 | № | Сценарий | Тест | Реальный Supabase |
 | --- | --- | --- | --- |
 | 1 | Регистрация нового пользователя | `AuthApiTest`, `SessionTest` | Нет |
-| 2 | Авторизация | `SessionTest`, `RepositoryIntegrationTest` | Только отказ неизвестному аккаунту |
+| 2 | Авторизация | `SessionTest`, `RepositoryIntegrationTest` | Вход подтверждён 27.12 |
 | 3 | Сохранение персональных настроек | `PreferenceSyncTest`, `CloudPreferencesTest` | Нет, нужна миграция 008 |
-| 4 | Завершение урока | `SyncTest.offlineLessonReachesCloudInRequiredOrder` | Нет |
-| 5 | Сохранение прогресса | `SyncTest.offlineLessonReachesCloudInRequiredOrder` | Нет |
-| 6 | Отключение интернета | `SyncTest.outageKeepsLocalChangesAndContinuesFromSamePlace` | Нет |
+| 4 | Завершение урока | `SyncTest.offlineLessonReachesCloudInRequiredOrder` | Подтверждено 27.12 |
+| 5 | Сохранение прогресса | `SyncTest.offlineLessonReachesCloudInRequiredOrder` | Подтверждено 27.12 |
+| 6 | Отключение интернета | `SyncTest.outageKeepsLocalChangesAndContinuesFromSamePlace` | Подтверждено 27.12 |
 | 7 | Продолжение обучения офлайн | `RepositoryIntegrationTest.offlineReopenReviewAndDelete` | Не требуется |
-| 8 | Восстановление соединения | `SyncRunnerTest`, `SessionNetworkTest` | Нет |
-| 9 | Отправка накопленных изменений | `SyncTest.outageKeepsLocalChangesAndContinuesFromSamePlace` | Нет |
-| 10 | Вход на втором устройстве | `SyncTest.twoDevicesExchangeNewLessons` | Нет |
-| 11 | Восстановление облачных данных | `SyncTest.newDeviceRestoresWordsHistoryAndSettings` | Нет |
+| 8 | Восстановление соединения | `SyncRunnerTest`, `SessionNetworkTest` | Подтверждено 27.12 |
+| 9 | Отправка накопленных изменений | `SyncTest.outageKeepsLocalChangesAndContinuesFromSamePlace` | Подтверждено 27.12 |
+| 10 | Вход на втором устройстве | `SyncTest.twoDevicesExchangeNewLessons` | Подтверждено 27.12, один эмулятор |
+| 11 | Восстановление облачных данных | `SyncTest.newDeviceRestoresWordsHistoryAndSettings` | Слова, прогресс и XP подтверждены 27.12 |
 | 12 | Отсутствие дубликатов | `SyncTest.samePairFromTwoDevicesBecomesOneWord` | Нет |
-| 13 | Отсутствие повторного XP | `SyncTest.lostRepliesNeverDuplicateAnswers` | `commit_review` проверен 22.12 |
+| 13 | Отсутствие повторного XP | `SyncTest.lostRepliesNeverDuplicateAnswers` | Подтверждено 27.12 для повторного обмена |
 | 14 | Изоляция двух аккаунтов | `SyncTest.accountsStaySeparateOnOneDevice` | Подтверждена 22.12, для кода V4 нет |
 | 15 | Перезапуск после потери соединения | `SyncTest.restartedProcessContinuesInterruptedExchange`, `SessionNetworkTest` | Нет |
-| 16 | Истечение токена | `SessionNetworkTest`, `SessionTest.rejectedRefreshClearsSession` | Только отказ неверному токену |
+| 16 | Истечение токена | `SessionNetworkTest`, `SessionTest.rejectedRefreshClearsSession` | Обновление токена подтверждено 27.12 |
 | 17 | Частичный сбой обмена | `SyncTest.refusedSettingsDoNotBlockLearningData` | Нет |
 | 18 | Продолжение после прерывания | `SyncTest.cancellationAndParallelCallsAreSafe` | Нет |
 | 19 | Смена аккаунта во время запроса | `SessionTest.lateResponseCannotFollowOwnerSwitch`, `SyncTest.signingOutStopsExchange` | Нет |
