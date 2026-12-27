@@ -25,7 +25,7 @@ private fun newWord(
 }
 
 internal class SearchViewModel(
-    session: ScreenSession, dictionary: DictionaryRepository, words: WordRepository,
+    session: ScreenSession, dictionary: DictionaryRepository, private val words: WordRepository,
     private val clock: ClockProvider, private val ids: IdGenerator,
     study: Language = Language.ENGLISH,
 ) : AccountViewModel<SearchUiState>(session, SearchUiState(selectedLanguage = study)) {
@@ -39,6 +39,14 @@ internal class SearchViewModel(
 
     init {
         work.launch { request.state.collect { result -> change { it.copy(results = result) } } }
+    }
+
+    fun isSaved(entry: DictionaryEntry?): Flow<Boolean> {
+        if (entry == null) return flowOf(false)
+        return words.observeWords(owner, entry.language, entry.text).map { rows ->
+            session.valid() && rows.any { it.userId == owner && it.language == entry.language &&
+                it.meta.deletedAt == null && it.text.equals(entry.text, true) }
+        }.catch { emit(false) }
     }
 
     fun clearOutcome() = change { it.copy(saved = null, saveError = null) }

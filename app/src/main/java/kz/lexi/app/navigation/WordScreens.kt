@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.*
@@ -113,48 +114,35 @@ internal fun Language.localName() = when (this) {
 @Composable
 internal fun SearchScreen(vm: SearchViewModel, back: () -> Unit, open: (Int) -> Unit) {
     val state by vm.state.collectUiState()
-    SearchContent(state, vm::onAction, back, open)
+    SpokenPage { SearchContent(state, vm::onAction, back, open) }
 }
 
 @Composable
 internal fun SearchContent(state: SearchUiState, send: (SearchUiAction) -> Unit, back: () -> Unit, open: (Int) -> Unit) {
-    var languages by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    WordPage(back) {
-        Text(stringResource(R.string.v4_word_screens_search), Modifier.semantics { heading() }, style = LexiType.heading)
-        LexiSearchBar(state.query, { send(SearchUiAction.QueryChanged(it)) }, stringResource(R.string.word_text),
-            trailing = if (state.query.isEmpty()) null else {
-                { LexiIconButton(stringResource(R.string.v4_word_screens_clear), { send(SearchUiAction.QueryChanged("")) }) { Text("×", style = LexiType.heading) } }
-            })
-        Box {
-            TextButton(onClick = { languages = true }) {
-                Text(stringResource(R.string.v4_word_screens_direction, state.selectedLanguage?.localName().orEmpty()), color = Adaptive.Muted)
-            }
-            DropdownMenu(languages, onDismissRequest = { languages = false }) {
-                Language.studyLanguages.forEach { language ->
-                    DropdownMenuItem({ Text(language.localName()) }, onClick = {
-                        languages = false
-                        send(SearchUiAction.SelectLanguage(language))
-                    })
-                }
+    val language = state.selectedLanguage ?: Language.ENGLISH
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item("header") { LibraryHeader("Іздеу", back) }
+        item("query") { LibraryQuery(state.query) { send(SearchUiAction.QueryChanged(it)) } }
+        item("language") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Іздеу нәтижелері", Modifier.weight(1f), style = LexiType.label, color = libraryAccent)
+                ChooseLanguage(language) { it?.let { send(SearchUiAction.SelectLanguage(it)) } }
             }
         }
         when (val result = state.results) {
-            LoadState.Idle -> LexiPrimaryButton(stringResource(R.string.v4_word_screens_submit), {
-                focus.clearFocus()
-                send(SearchUiAction.Submit)
-            }, enabled = state.query.isNotBlank())
-            LoadState.Empty -> LexiEmptyState(stringResource(R.string.v4_word_screens_none))
-            is LoadState.Loading -> LexiLoadingState()
-            is LoadState.Error -> LexiErrorState(stringResource(result.error.messageRes()), {
-                send(SearchUiAction.Retry)
-            })
+            LoadState.Idle -> if (state.query.isNotBlank()) item { LexiLoadingState() }
+            LoadState.Empty -> item { LexiEmptyState(stringResource(R.string.v4_word_screens_none)) }
+            is LoadState.Loading -> item { LexiLoadingState() }
+            is LoadState.Error -> item { LexiErrorState(stringResource(result.error.messageRes()), { send(SearchUiAction.Retry) }) }
             is LoadState.Success -> {
-                val first = result.data.first()
-                val appearance = remember(result) { Animatable(0f) }
-                LaunchedEffect(appearance) { appearance.animateTo(1f, tween(LexiMotion.Micro)) }
-                Box(Modifier.alpha(appearance.value)) {
-                    SearchResultCard(first) { focus.clearFocus(); open(0) }
+                val rows = result.data.withIndex().distinctBy { it.value.language to it.value.text.lowercase() }
+                items(rows, key = { "${it.value.language.code}:${it.value.text}" }) { (index, entry) ->
+                    WordRow(entry.text, entry.translation, entry.language, entry.audioUrl) {
+                        focus.clearFocus()
+                        open(index)
+                    }
                 }
             }
         }
@@ -164,54 +152,55 @@ internal fun SearchContent(state: SearchUiState, send: (SearchUiAction) -> Unit,
 @Composable
 internal fun LookupScreen(vm: SearchViewModel, index: Int, back: () -> Unit, dictionary: () -> Unit) {
     val state by vm.state.collectUiState()
-    LookupContent(state, index, vm::onAction, back, dictionary)
+    val entry = (state.results as? LoadState.Success)?.data?.getOrNull(index)
+    val stored by remember(vm, entry) { vm.isSaved(entry) }.collectAsStateWithLifecycle(false)
+    SpokenPage { LookupContent(state, index, vm::onAction, back, dictionary, stored) }
 }
 
 @Composable
 internal fun LookupContent(
     state: SearchUiState, index: Int, send: (SearchUiAction) -> Unit, back: () -> Unit, dictionary: () -> Unit,
+    stored: Boolean = false,
 ) {
     val hits = (state.results as? LoadState.Success)?.data.orEmpty()
     val entry = hits.getOrNull(index)
-    WordPage(back) {
+    LibraryDetail(back) {
         if (entry == null) {
-            LexiEmptyState(stringResource(R.string.v4_word_screens_retry))
-            return@WordPage
+            if (state.results is LoadState.Loading) LexiLoadingState()
+            else LexiEmptyState(stringResource(R.string.v4_word_screens_retry))
+            return@LibraryDetail
         }
+        val senses = hits.filter { it.language == entry.language && it.text.equals(entry.text, true) }
         var translation by remember(entry) { mutableStateOf(entry.translation.orEmpty()) }
         var edit by remember(entry) { mutableStateOf(translation.isBlank()) }
-        WordHero(entry.text, translation, entry.transcription ?: hits.firstNotNullOfOrNull { it.transcription }, entry.definition)
-        if (!entry.translation.isNullOrBlank() && hits.all { it.definition.isNullOrBlank() && it.transcription.isNullOrBlank() }) {
-            Text(stringResource(R.string.translation_only))
-        }
-        hits.mapNotNull { it.definition }.distinct().filter { it != entry.definition }.forEach {
-            LexiCard(Modifier.fillMaxWidth()) { Text(it) }
-        }
-        if (state.saved != null) {
-            Saved(state.saved)
+        WordCard(entry.text, translation, entry.language, senses.firstNotNullOfOrNull { it.transcription },
+            entry.partOfSpeech, senses.firstNotNullOfOrNull { it.example }, entry.definition,
+            senses.firstNotNullOfOrNull { it.audioUrl })
+        if (stored || state.saved != null) {
+            if (state.saved != null) Saved(state.saved)
+            else Text(stringResource(R.string.saved), style = LexiType.label)
             LexiPrimaryButton(stringResource(R.string.v4_word_screens_dictionary), dictionary)
         } else {
             if (edit) LexiTextField(translation, { translation = it }, stringResource(R.string.translation), enabled = !state.saving)
-            else TextButton(onClick = { edit = true }, enabled = !state.saving) { Text(stringResource(R.string.v4_word_screens_edit_translation)) }
+            else TextButton({ edit = true }, enabled = !state.saving) { Text(stringResource(R.string.v4_word_screens_edit_translation)) }
             Failure(state.saveError)
-            LexiPrimaryButton(stringResource(R.string.v4_word_screens_save_word), {
-                send(SearchUiAction.SaveWord(entry, translation))
-            }, enabled = translation.isNotBlank(), loading = state.saving)
+            Spacer(Modifier.weight(1f))
+            SaveWordButton(translation.isNotBlank(), state.saving) { send(SearchUiAction.SaveWord(entry, translation)) }
         }
     }
 }
 
 @Composable
 internal fun DictionaryScreen(vm: DictionaryViewModel, study: Language, search: () -> Unit,
-                              details: (UUID) -> Unit, topics: () -> Unit) {
+                              details: (UUID) -> Unit, back: () -> Unit, topics: () -> Unit) {
     val state by vm.state.collectUiState()
-    DictionaryContent(state, study, search, details, vm::onAction, vm::clearOutcome, vm::mastery, topics)
+    SpokenPage { DictionaryContent(state, study, search, details, vm::onAction, vm::clearOutcome, vm::mastery, topics, back) }
 }
 
 @Composable
 internal fun DictionaryContent(
     state: DictionaryUiState, study: Language, search: () -> Unit, details: (UUID) -> Unit,
-    send: (DictionaryUiAction) -> Unit, clear: () -> Unit, mastery: suspend (UUID) -> Int?, topics: (() -> Unit)? = null,
+    send: (DictionaryUiAction) -> Unit, clear: () -> Unit, mastery: suspend (UUID) -> Int?, topics: (() -> Unit)? = null, back: () -> Unit = {},
 ) {
     var manual by remember { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
@@ -237,41 +226,34 @@ internal fun DictionaryContent(
         }
         return
     }
-    val list = rememberLazyListState()
-    LaunchedEffect(state.searchQuery, state.languageFilter) { list.scrollToItem(0) }
-    LazyColumn(
-        Modifier.fillMaxSize().imePadding(), state = list,
-        contentPadding = PaddingValues(horizontal = LexiSpace.screen, vertical = LexiSpace.s16),
-        verticalArrangement = Arrangement.spacedBy(LexiSpace.s12),
-    ) {
+    val list = key(state.searchQuery, state.languageFilter) { rememberLazyListState() }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), state = list,
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item("header") {
-            if (topics != null) Row(Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LexiChip(stringResource(R.string.path_mine), true, {})
-                LexiChip(stringResource(R.string.path_topics_title), false, topics)
-            } else Text(stringResource(R.string.v4_word_screens_brand), style = LexiType.heading)
-            Spacer(Modifier.height(LexiSpace.s24))
-            Text(stringResource(R.string.v4_word_screens_title), Modifier.semantics { heading() }, style = LexiType.heading)
-            if (state.offline) Text(stringResource(R.string.v4_word_screens_offline), style = LexiType.label)
-        }
-        item("counts") {
-            state.summary?.let { VocabularySummary(it.total, it.due) }
-            Failure(state.summaryError, retry)
-        }
-        item("actions") {
-            Surface(onClick = search, shape = LexiShapes.card, color = Adaptive.panel) {
-                Text(stringResource(R.string.v4_word_screens_add), Modifier.fillMaxWidth().padding(LexiSpace.s16), style = LexiType.button)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { clear(); manual = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.add_word)) }
-                TextButton(onClick = { filters = !filters }, modifier = Modifier.weight(1f)) {
-                    Text(if (filters) stringResource(R.string.v4_word_screens_close) else stringResource(R.string.v4_word_screens_filters))
+            LibraryHeader("Сақталған сөздер", back) {
+                IconButton({ filters = !filters }, Modifier.semantics { contentDescription = "Сүзгілер" }) {
+                    Text("⋯", style = LexiType.section)
+                }
+                IconButton({ clear(); manual = true }, Modifier.semantics { contentDescription = "Сөз қосу" }) {
+                    Text("+", style = LexiType.heading)
                 }
             }
-            if (filters || state.searchQuery.isNotEmpty() || state.languageFilter != null) {
-                LexiSearchBar(state.searchQuery, { send(DictionaryUiAction.Search(it)) }, stringResource(R.string.v4_word_screens_query))
+        }
+        item("query") {
+            LibraryQuery(state.searchQuery) { send(DictionaryUiAction.Search(it)) }
+            if (filters || state.languageFilter != null) {
                 ChooseLanguage(state.languageFilter, all = true) { send(DictionaryUiAction.Filter(it)) }
+                TextButton(search) { Text("Сөз іздеу") }
+                if (topics != null) TextButton(topics) { Text("Тақырыптар") }
             }
+        }
+        item("counts") {
+            val count = (state.savedWords as? LoadState.Success)?.data?.size
+            Text("${count ?: if (state.savedWords == LoadState.Empty) 0 else "—"} сөз",
+                Modifier.padding(top = 8.dp), style = LexiType.label, color = libraryAccent)
+            if (state.offline) Text(stringResource(R.string.v4_word_screens_offline), style = LexiType.label)
+            Failure(state.summaryError, retry)
         }
         when (val rows = state.savedWords) {
             is LoadState.Loading, LoadState.Idle -> item { LexiLoadingState() }
@@ -284,10 +266,7 @@ internal fun DictionaryContent(
                 }
             }
             is LoadState.Success -> itemsIndexed(rows.data, key = { _, word -> word.id.toString() }) { index, word ->
-                val progress by produceState<Int?>(null, word) { value = mastery(word.id) }
-                Box(Modifier.animateItem(fadeInSpec = tween(LexiMotion.Micro))) {
-                    WordTile(word, index, progress) { details(word.id) }
-                }
+                WordRow(word.text, word.translation, word.language, word.audioUrl) { details(word.id) }
             }
         }
     }
@@ -315,12 +294,12 @@ internal fun DetailsScreen(vm: WordDetailsViewModel, back: () -> Unit) {
     val state by vm.state.collectUiState()
     var confirm by remember { mutableStateOf(false) }
     OnceResumed(state.deleted.takeIf { it }, back)
-    WordPage(back) {
+    SpokenPage { LibraryDetail(back) {
         Loaded(state.word, vm::retry) { row ->
             var text by remember(row) { mutableStateOf(row.text) }
             var translation by remember(row) { mutableStateOf(row.translation) }
             var editing by remember(row) { mutableStateOf(false) }
-            WordHero(row.text, row.translation, row.transcription, row.definition)
+            WordCard(row.text, row.translation, row.language, row.transcription, definition = row.definition, audio = row.audioUrl)
             state.progress?.let { Text(stringResource(R.string.review_progress, it.masteryPercent)) }
             state.progress?.nextReviewAt?.let {
                 Text(stringResource(R.string.next_review, DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
@@ -338,4 +317,5 @@ internal fun DetailsScreen(vm: WordDetailsViewModel, back: () -> Unit) {
         }
         Failure(state.error)
     }
+}
 }

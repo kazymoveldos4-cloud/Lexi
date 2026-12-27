@@ -101,14 +101,14 @@ class VocabularyUiTest {
             ui.runOnIdle { screen = name }
             ui.waitForIdle()
             if (name == "manual") {
-                ui.onNodeWithText("Сөз қосу").performClick()
+                ui.onNodeWithContentDescription("Сөз қосу").performClick()
                 ui.onNodeWithText("Сөздікке сақтау").assertIsNotEnabled()
             }
             capture(name)
             when (name) {
                 "home" -> ui.onNodeWithText("6 / 10").assertExists()
                 "home-empty" -> ui.onNodeWithText("Сөз іздеу").assertIsEnabled()
-                "search-success" -> ui.onNodeWithText("Толығырақ  ›").performClick()
+                "search-success" -> ui.onNode(hasText(entry.text) and hasClickAction() and !hasSetTextAction()).performClick()
                 "search-error" -> ui.onNodeWithText("Қайталау").assertIsEnabled()
                 "dictionary" -> ui.onNodeWithText("Өзен").assertIsDisplayed()
                 "offline" -> ui.onNodeWithText("Офлайн режим").assertIsDisplayed()

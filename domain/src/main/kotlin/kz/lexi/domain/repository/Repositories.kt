@@ -47,6 +47,8 @@ data class DictionaryEntry(
     val definition: String?,
     val transcription: String?,
     val audioUrl: URI?,
+    val partOfSpeech: String? = null,
+    val example: String? = null,
 )
 
 interface DictionaryRepository {

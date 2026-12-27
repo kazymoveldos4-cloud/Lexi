@@ -252,7 +252,8 @@ internal fun LexiHost(
                                 }
                                 if (models == null) dictionary(search, details)
                                 else DictionaryScreen(viewModel { DictionaryViewModel(checkNotNull(account), models.words,
-                                    models.clock, models.ids, models.statistics, models.learning) }, root.study, search, details) { nav.open(source, Topics) }
+                                    models.clock, models.ids, models.statistics, models.learning) }, root.study, search, details,
+                                    { if (nav.active(source)) nav.popBackStack() }) { nav.open(source, Topics) }
                             }
                             composable<Search> { source ->
                                 if (models == null) Placeholder(R.string.search)
@@ -314,7 +315,7 @@ internal fun LexiHost(
                                 val review = { nav.open(source, Learning(root.study.code)) }
                                 if (models == null) StudyLanding(root.study.localName(), review)
                                 else PathScreen(viewModel { PathViewModel(checkNotNull(account), models) },
-                                    { nav.open(source, LessonDetails(it)) }, review)
+                                    { nav.open(source, LessonDetails(it)) }, { if (nav.active(source)) nav.popBackStack() })
                             }
                             composable<LessonDetails> { source ->
                                 if (models != null) LessonDetailsScreen(
