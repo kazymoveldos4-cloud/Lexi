@@ -88,7 +88,7 @@ internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,St
             return@Column
         }
         val audio = mode == ExerciseType.Listening || mode == ExerciseType.Dictation
-        val available = if (audio) VoiceButtons(s.session.language,if (mode == ExerciseType.Listening) q.prompt else q.expected,q.id,played) else false
+        val available = if (audio) voiceButtons(s.session.language,if (mode == ExerciseType.Listening) q.prompt else q.expected,q.id,played) else false
         if (available == null) return@Column
         val instruction = when (mode) {
             ExerciseType.Quiz -> "Дұрыс аударманы таңда."
@@ -128,7 +128,7 @@ internal fun ExerciseContent(ui: ExerciseUiState, answer: (java.util.UUID,Int,St
 }
 
 @Composable
-private fun VoiceButtons(language: String, word: String, question: java.util.UUID, played: (java.util.UUID?) -> Unit): Boolean? {
+internal fun voiceButtons(language: String, word: String, question: java.util.UUID, played: (java.util.UUID?) -> Unit, compact: Boolean = false): Boolean? {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var engine by remember(language) { mutableStateOf<TextToSpeech?>(null) }
@@ -156,7 +156,13 @@ private fun VoiceButtons(language: String, word: String, question: java.util.UUI
         onDispose { active=false; lifecycle.removeObserver(observer); tts.stop(); tts.shutdown() }
     }
     DisposableEffect(word) { onDispose { engine?.stop() } }
-    if (ready==true) Row {
+    if (compact) {
+        IconButton({
+            if (engine?.speak(word, TextToSpeech.QUEUE_FLUSH, null, question.toString()) != TextToSpeech.SUCCESS) ready = false
+        }, enabled = ready == true, modifier = Modifier.semantics {
+            contentDescription = if (ready == false) "Жергілікті дауыс қолжетімсіз" else "Тыңдау"
+        }) { Text("♪", style = kz.lexi.core.designsystem.LexiType.heading) }
+    } else if (ready==true) Row {
         listOf(1f to "Тыңдау",0.65f to "Баяу").forEach { (rate,label) ->
             TextButton({ engine?.setSpeechRate(rate)
                 if(engine?.speak(word,TextToSpeech.QUEUE_FLUSH,null,word.hashCode().toString()) != TextToSpeech.SUCCESS) ready=false

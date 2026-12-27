@@ -127,8 +127,8 @@ internal fun ProfileScreen(vm: ProfileViewModel, root: Root.Main, picker: () -> 
 }
 
 @Composable
-internal fun SettingsScreen(vm: SettingsViewModel, root: Root.Main, back: () -> Unit, logout: () -> Unit) {
+internal fun SettingsScreen(vm: SettingsViewModel, root: Root.Main, back: () -> Unit, logout: () -> Unit, reminder: Boolean = false) {
     val state by vm.state.collectUiState()
     SettingsContent(state, root.study, { it.localName() }, root.session.offline,
-        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, back, logout)
+        state.error?.let { stringResource(it.messageRes()) }, vm::onAction, back, logout, reminder)
 }

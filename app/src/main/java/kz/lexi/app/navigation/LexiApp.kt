@@ -12,6 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.Lifecycle
 import kz.lexi.feature.auth.*
+import kz.lexi.core.presentation.*
+import kz.lexi.feature.statistics.StatisticsUiAction
+import kz.lexi.feature.profile.ProfileUiAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.*
@@ -63,7 +66,8 @@ private fun <T : Any> NavHostController.open(source: NavBackStackEntry, target: 
 private fun Tabs(nav: NavHostController, root: Root) {
     val entry by nav.currentBackStackEntryAsState()
     val source = entry ?: return
-    val selected = tabs.find { source.destination.hasRoute(it.route::class) } ?: return
+    val ranking = source.destination.hasRoute<Ranking>()
+    val selected = if (ranking) tabs.first { it.route == Statistics } else tabs.find { source.destination.hasRoute(it.route::class) } ?: return
     if (!showTabs(root, selected.route)) return
     kz.lexi.core.designsystem.LexiBottomNavigation(
         tabs = tabs.map { tab ->
@@ -72,7 +76,8 @@ private fun Tabs(nav: NavHostController, root: Root) {
         selectedIndex = tabs.indexOf(selected),
         onSelect = { index ->
             val tab = tabs[index]
-            if (tab != selected && nav.active(source)) {
+            if (ranking && nav.active(source)) nav.popBackStack()
+            if (tab != selected && (ranking || nav.active(source))) {
                 nav.navigate(tab.route) {
                     popUpTo<Home> { saveState = true }
                     launchSingleTop = true
@@ -175,16 +180,32 @@ internal fun LexiHost(
                                 val search = { nav.open(source, Search) }
                                 val learn: (Language) -> Unit = { nav.open(source, Learning(it.code)) }
                                 if (models == null) HomePreviewRoute(search, learn)
-                                else HomeScreen(viewModel { HomeViewModel(checkNotNull(account), models.users,
-                                    models.settings, models.learning, models.statistics, models.clock) }, root.study, search, learn, root.companion, {
-                                    AwardSummary("home") { nav.open(source,Awards) }
-                                    MistakeBento(viewModel { MistakeNotebookViewModel(checkNotNull(account), models) }) {
-                                        nav.open(source, Notebook)
+                                else {
+                                    val home = viewModel { HomeViewModel(checkNotNull(account), models.users,
+                                        models.settings, models.learning, models.statistics, models.clock) }
+                                    val state by home.state.collectUiState()
+                                    OnceResumed(home, home::refresh)
+                                    var choose by remember { mutableStateOf(false) }
+                                    if (choose) AlertDialog(onDismissRequest = { choose = false },
+                                        title = { Text(stringResource(R.string.v4_dashboard_screens_language)) },
+                                        text = { Column {
+                                            state.available.forEach { language ->
+                                                TextButton({ choose = false; learn(language) }) { Text(language.localName()) }
+                                            }
+                                        } }, confirmButton = {
+                                            TextButton({ choose = false }) { Text(stringResource(R.string.v4_dashboard_screens_cancel)) }
+                                        })
+                                    if (state.error != null) Failure(state.error, home::refresh)
+                                    else WithPath(viewModel { PathViewModel(checkNotNull(account), models) }) { plan ->
+                                        MainHome(state, plan, { nav.open(source, PersonalPath) },
+                                            { nav.open(source, LessonDetails(it)) },
+                                            { if (state.available.size > 1) choose = true else learn(state.activeLanguage ?: state.available.singleOrNull() ?: plan.language) },
+                                            { nav.open(source, CompanionPicker) },
+                                            { nav.open(source, TopicSelection(it.topic.name, it.text)) }) { word ->
+                                            voiceButtons(word.language.code, word.text, word.wordId(root.session.owner), {}, compact = true)
+                                        }
                                     }
-                                    DailyCards(viewModel { PathViewModel(checkNotNull(account), models) }) {
-                                        nav.open(source, LessonDetails(it))
-                                    }
-                                }) { nav.open(source, CompanionPicker) }
+                                }
                             }
                             composable<EditPlan> { source ->
                                 val back = { if (nav.active(source)) nav.popBackStack(); Unit }
@@ -209,6 +230,22 @@ internal fun LexiHost(
                                 }, onBack = back, saving = saving, error = error)
                             }
                             composable<Dictionary> { source ->
+                                if (models != null) {
+                                    val vm = viewModel { DictionaryViewModel(checkNotNull(account), models.words,
+                                        models.clock, models.ids, models.statistics, models.learning) }
+                                    val state by vm.state.collectUiState()
+                                    LibraryMain(state.summary?.total, { nav.open(source, Search) },
+                                        { nav.open(source, SavedLibrary) }) {
+                                        if (it == null) nav.open(source, Topics) else nav.open(source, TopicSelection(it.name))
+                                    }
+                                } else dictionary({ nav.open(source, Search) }, { nav.open(source, WordDetails(it.toString())) })
+                            }
+                            composable<TopicSelection> { source ->
+                                val topic = VocabularyTopic.entries.find { it.name == source.toRoute<TopicSelection>().name }
+                                if (models != null) TopicLibrary(viewModel { PathViewModel(checkNotNull(account), models) },
+                                    topic, source.toRoute<TopicSelection>().query) { if (nav.active(source)) nav.popBackStack() }
+                            }
+                            composable<SavedLibrary> { source ->
                                 val search = { nav.open(source, Search) }
                                 val details: (UUID) -> Unit = { id ->
                                     validId(id.toString())?.let { nav.open(source, WordDetails(it.toString())) }
@@ -265,6 +302,15 @@ internal fun LexiHost(
                                 }, { nav.popBackStack() }, { nav.open(source,it) })
                             }
                             composable<StudyHub> { source ->
+                                if (models == null) StudyLanding(root.study.localName()) { nav.open(source, Learning(root.study.code)) }
+                                else WithPath(viewModel { PathViewModel(checkNotNull(account), models) }) { plan ->
+                                    StudyMain(plan, { nav.open(source, PersonalPath) }, { nav.open(source, LessonDetails(it)) },
+                                        { nav.open(source, Notebook) }) { mode ->
+                                        nav.open(source, Learning(plan.language.code, mode = mode.name))
+                                    }
+                                }
+                            }
+                            composable<PersonalPath> { source ->
                                 val review = { nav.open(source, Learning(root.study.code)) }
                                 if (models == null) StudyLanding(root.study.localName(), review)
                                 else PathScreen(viewModel { PathViewModel(checkNotNull(account), models) },
@@ -282,7 +328,26 @@ internal fun LexiHost(
                                     if (nav.active(source)) nav.popBackStack()
                                 }
                             }
+                            composable<Ranking> { source ->
+                                RankingMain(emptyList()) { if (nav.active(source)) nav.popBackStack() }
+                            }
                             composable<Statistics> { source ->
+                                if (models == null) Placeholder(R.string.statistics)
+                                else {
+                                    val vm = viewModel { StatisticsViewModel(checkNotNull(account), models.statistics,
+                                        models.learning, models.settings, models.clock) }
+                                    val state by vm.state.collectUiState()
+                                    OnceResumed(vm) { vm.onAction(StatisticsUiAction.Refresh) }
+                                    val error = state.dailyStats as? LoadState.Error
+                                    when {
+                                        error != null -> Failure(error.error) { vm.onAction(StatisticsUiAction.Refresh) }
+                                        state.today == null -> kz.lexi.core.designsystem.LexiLoadingState()
+                                        else -> StatsMain(state, { nav.open(source, Ranking) },
+                                            { nav.open(source, ActivityHistory) }, { nav.open(source, Awards) })
+                                    }
+                                }
+                            }
+                            composable<ActivityHistory> { source ->
                                 if (models == null) Placeholder(R.string.statistics)
                                 else Column {
                                     MistakeBento(viewModel { MistakeNotebookViewModel(checkNotNull(account),models) },true) {
@@ -293,6 +358,29 @@ internal fun LexiHost(
                                 }
                             }
                             composable<Profile> { source ->
+                                if (models == null) Placeholder(R.string.profile) {
+                                    Action(R.string.settings) { nav.open(source, Settings) }
+                                    Button(onClick = { logout(root.session.owner) }) { Text(stringResource(R.string.logout)) }
+                                } else {
+                                    val vm = viewModel { ProfileViewModel(checkNotNull(account), models.users, models, logout) }
+                                    val state by vm.state.collectUiState()
+                                    val profile = state.profile
+                                    when {
+                                        state.error != null -> Failure(state.error) { vm.onAction(ProfileUiAction.Retry) }
+                                        profile == null -> kz.lexi.core.designsystem.LexiLoadingState()
+                                        else -> ProfileMain(profile.displayName, { nav.open(source, PersonalDetails) },
+                                            { nav.open(source, EditPlan) }, { nav.open(source, CompanionPicker) },
+                                            { nav.open(source, Notifications) }, { vm.onAction(ProfileUiAction.SignOut) })
+                                    }
+                                }
+                            }
+                            composable<Notifications> { source ->
+                                if (models != null) SettingsScreen(viewModel { SettingsViewModel(checkNotNull(account), models.settings) },
+                                    root, back = { if (nav.active(source)) nav.popBackStack() },
+                                    logout = { if (nav.active(source) && account?.valid() == true) logout(root.session.owner) },
+                                    reminder = true)
+                            }
+                            composable<PersonalDetails> { source ->
                                 if (models != null) ProfileScreen(viewModel {
                                     ProfileViewModel(checkNotNull(account), models.users, models, logout)
                                 }, root, { nav.open(source, CompanionPicker) }, { nav.open(source, EditPlan) }, awards={ nav.open(source,Awards) }) { nav.open(source, Settings) }

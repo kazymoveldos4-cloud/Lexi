@@ -1,5 +1,8 @@
 package kz.lexi.core.designsystem
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
@@ -37,39 +40,22 @@ data class LexiTab(val label: String, val sticker: Sticker)
 fun LexiBottomNavigation(
     tabs: List<LexiTab>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val showAll = tabs.size != 5 || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 510 * density.fontScale
-    val compact = density.fontScale > 1.15f && tabs.size == 5 && !showAll
-    Surface(
-        modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-            .padding(horizontal = LexiSpace.s8, vertical = LexiSpace.s8),
-        shape = LexiShapes.navigation, color = Adaptive.panel,
-    ) {
-        Row(
-            Modifier.selectableGroup().padding(LexiSpace.s4).height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(LexiSpace.s4),
-        ) {
+    val accent = LocalCompanion.current.type.accent
+    Surface(modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),
+        shape = LexiShapes.navigation, color = Adaptive.panel) {
+        Row(Modifier.selectableGroup().height(IntrinsicSize.Min)) {
             tabs.forEachIndexed { index, item ->
                 val selected = selectedIndex == index
-                val color by animateColorAsState(
-                    if (selected) Adaptive.selected else Adaptive.panel, tween(LexiMotion.Tab),
-                )
-                val width by androidx.compose.animation.core.animateFloatAsState(
-                    if (!showAll && !compact && selected) 1.7f else 1f, tween(LexiMotion.Tab))
-                Surface(
-                    Modifier.weight(width).fillMaxHeight(), shape = LexiShapes.tab,
-                    color = color, contentColor = if (selected) Adaptive.text else Adaptive.supporting,
-                ) {
-                    Column(
-                        Modifier.selectable(selected, role = Role.Tab) { onSelect(index) }
-                            .heightIn(min = 60.dp).padding(vertical = LexiSpace.s4),
+                val tint by animateColorAsState(if (selected) accent else Adaptive.supporting, tween(LexiMotion.Tab))
+                CompositionLocalProvider(LocalContentColor provides tint) {
+                    Column(Modifier.weight(1f).fillMaxHeight()
+                        .selectable(selected, role = Role.Tab) { onSelect(index) }
+                        .heightIn(min = 66.dp).padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
+                        verticalArrangement = Arrangement.Center) {
                         TabGlyph(item.sticker)
-                        if (showAll || (selected && !compact && width > 1.55f))
-                            Text(item.label, style = LexiType.caption, textAlign = TextAlign.Center)
-                        else Spacer(Modifier.semantics { text = androidx.compose.ui.text.AnnotatedString(item.label) })
+                        Text(item.label, style = LexiType.label.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                            textAlign = TextAlign.Center)
                     }
                 }
             }

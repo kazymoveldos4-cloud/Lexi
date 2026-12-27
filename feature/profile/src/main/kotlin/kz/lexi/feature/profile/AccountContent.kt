@@ -105,8 +105,8 @@ private enum class Editor { LANGUAGE, GOAL, TIME, ZONE, TARGET, LOGOUT }
 
 @Composable
 fun SettingsContent(state: ProfileUiState, study: Language, name: @Composable (Language) -> String, offline: Boolean,
-                    error: String?, send: (ProfileUiAction) -> Unit, back: () -> Unit, logout: () -> Unit) {
-    var editor by rememberSaveable(state.savedVersion) { mutableStateOf<Editor?>(null) }
+                    error: String?, send: (ProfileUiAction) -> Unit, back: () -> Unit, logout: () -> Unit, reminder: Boolean = false) {
+    var editor by rememberSaveable(state.savedVersion) { mutableStateOf<Editor?>(if (reminder && state.savedVersion == 0) Editor.TIME else null) }
     var more by rememberSaveable { mutableStateOf(false) }
     val enabled = !state.saving
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),

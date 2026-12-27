@@ -21,7 +21,7 @@ import kz.lexi.feature.onboarding.ProficiencyLevel
 private fun VocabularyTopic.label() = stringArrayResource(R.array.path_topics)[ordinal]
 
 @Composable
-private fun LearningLesson.title() = stringResource(R.string.path_lesson, topic.label(), level.name)
+internal fun LearningLesson.title() = stringResource(R.string.path_lesson, topic.label(), level.name)
 
 @Composable
 private fun Feedback(vm: PathViewModel, state: PathState) {
@@ -157,11 +157,11 @@ internal fun LessonDetailsScreen(vm: PathViewModel, id: String, back: () -> Unit
 }
 
 @Composable
-internal fun TopicLibrary(vm: PathViewModel, back: () -> Unit) {
+internal fun TopicLibrary(vm: PathViewModel, initial: VocabularyTopic? = null, query: String = "", back: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    var search by rememberSaveable { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf(query) }
     var level by rememberSaveable { mutableStateOf<ProficiencyLevel?>(null) }
-    var selected by rememberSaveable { mutableStateOf<VocabularyTopic?>(null) }
+    var selected by rememberSaveable { mutableStateOf<VocabularyTopic?>(initial) }
     var confirm by remember { mutableStateOf<List<VocabularyEntry>>(emptyList()) }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         TextButton(back) { Text(stringResource(R.string.path_mine)) }
@@ -188,7 +188,7 @@ internal fun TopicLibrary(vm: PathViewModel, back: () -> Unit) {
                 }
             }
             if (matches.isEmpty()) item { LexiEmptyState(stringResource(R.string.path_empty)) }
-            for ((topic, words) in matches) {
+            for ((topic, words) in matches.entries.sortedBy { it.key != initial }) {
                 item(topic.name) {
                     val expanded = selected == topic || search.isNotBlank()
                     Surface(onClick = { selected = if (selected == topic) null else topic },
@@ -216,4 +216,11 @@ internal fun TopicLibrary(vm: PathViewModel, back: () -> Unit) {
             confirmButton = { TextButton({ vm.add(confirm); confirm = emptyList() }) { Text(stringResource(R.string.path_add)) } },
             dismissButton = { TextButton({ confirm = emptyList() }) { Text(stringResource(R.string.cancel)) } })
     }
+}
+
+@Composable
+internal fun WithPath(vm: PathViewModel, content: @Composable (LearningPlan) -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    if (state.plan == null || state.error != null) Feedback(vm, state)
+    else state.plan?.let { content(it) }
 }
