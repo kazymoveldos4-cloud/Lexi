@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -53,16 +54,24 @@ fun MascotPicker(
     onSettled: ((MascotChoice) -> Unit)? = null,
 ) {
     val types = MascotType.entries
-    val pager = rememberPagerState(initialPage = initial.type.ordinal) { types.size }
+    val pager = rememberPagerState(initialPage = types.size * 1000 + initial.type.ordinal) {
+        types.size * 2001
+    }
     val scope = rememberCoroutineScope()
     var theme by rememberSaveable { mutableStateOf(initial.theme) }
-    val choice = MascotChoice(types[pager.currentPage], theme)
+    val choice = MascotChoice(types[pager.currentPage % types.size], theme)
     LaunchedEffect(pager.settledPage) {
-        if (characterOnly && types[pager.settledPage] != initial.type)
-            onSettled?.invoke(initial.copy(type = types[pager.settledPage]))
+        val settled = types[pager.settledPage % types.size]
+        if (characterOnly && settled != initial.type) onSettled?.invoke(initial.copy(type = settled))
     }
     fun select(index: Int) {
-        scope.launch { pager.animateScrollToPage(index, animationSpec = spring(.78f, 280f)) }
+        val target = nearestMascotPage(pager.currentPage, index, types.size)
+            .coerceIn(0, pager.pageCount - 1)
+        scope.launch {
+            if (android.animation.ValueAnimator.areAnimatorsEnabled())
+                pager.animateScrollToPage(target, animationSpec = spring(.9f, 310f))
+            else pager.scrollToPage(target)
+        }
     }
     MascotAtmosphere(choice) { palette ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
@@ -70,10 +79,10 @@ fun MascotPicker(
             TextButton(onBack, Modifier.align(Alignment.Start).padding(start = 12.dp), enabled = !saving) {
                 Text(stringResource(R.string.v4_mascot_picker_back), color = palette.ink)
             }
-            Text(stringResource(R.string.v4_mascot_picker_title), Modifier.padding(16.dp).semantics { heading() }, style = LexiType.heading)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.v4_mascot_picker_title), Modifier.padding(16.dp).semantics { heading() }, style = LexiType.heading.copy(fontSize = 30.sp, lineHeight = 38.sp))
+            BoxWithConstraints(Modifier.widthIn(max = 510.dp).fillMaxWidth().padding(vertical = 48.dp)) {
                 HorizontalPager(pager, Modifier.fillMaxWidth().testTag("mascot-pager"),
-                    contentPadding = PaddingValues(horizontal = maxWidth * .18f),
+                    contentPadding = PaddingValues(horizontal = maxWidth * .25f),
                     userScrollEnabled = !saving,
                     flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(.82f, 340f))) { index ->
                     val active = index == pager.settledPage
@@ -81,26 +90,24 @@ fun MascotPicker(
                     LaunchedEffect(active) {
                         controller.send(if (active) MascotEvent.Selected else MascotEvent.Reset)
                     }
-                    LexiMascot(types[index], Modifier.fillMaxWidth().heightIn(max = 330.dp).aspectRatio(1f)
+                    LexiMascot(types[index % types.size], Modifier.fillMaxWidth().heightIn(max = 330.dp).aspectRatio(1f)
                         .graphicsLayer {
                             val offset = ((pager.currentPage - index) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f)
-                            scaleX = 1f - .32f * abs(offset)
+                            scaleX = 1.18f - .66f * abs(offset)
                             scaleY = scaleX
-                            rotationY = -28f * offset
-                            cameraDistance = 18f * density
-                            translationX = offset * size.width * .21f
+                            translationX = offset * size.width * .25f
                             alpha = 1f - abs(offset) * .4f
                         }, controller, active = active, onTap = {
                             if (!saving) {
-                                if (active) controller.send(MascotEvent.Tap) else select(index)
+                                if (active) controller.send(MascotEvent.Tap) else select(index % types.size)
                             }
                         })
                 }
             }
-            Text(choice.type.name, style = LexiType.display)
+            Text(choice.type.name, Modifier.padding(bottom = 8.dp), style = LexiType.display.copy(fontSize = 42.sp, lineHeight = 52.sp))
             Row {
                 types.forEachIndexed { i, type ->
-                    val current = pager.currentPage == i
+                    val current = choice.type == type
                     Box(Modifier.size(48.dp).clip(CircleShape).semantics { selected = current; contentDescription = type.name }
                         .clickable(enabled = !saving) { select(i) }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(if (current) 19.dp else 10.dp)
@@ -131,9 +138,14 @@ fun MascotPicker(
                 }
             }
             if (error) Text(stringResource(R.string.v4_mascot_picker_failure), Modifier.padding(16.dp))
-            LexiPrimaryButton(confirmLabel ?: stringResource(R.string.v4_mascot_picker_save), { onConfirm(choice) }, Modifier.padding(24.dp),
+            LexiPrimaryButton(confirmLabel ?: stringResource(R.string.v4_mascot_picker_save), { onConfirm(choice) }, Modifier.padding(horizontal = 24.dp, vertical = 48.dp).heightIn(min = 62.dp),
                 enabled = !saving && !pager.isScrollInProgress, loading = saving,
                 fill = palette.ink, foreground = palette.background)
         }
     }
+}
+
+internal fun nearestMascotPage(page: Int, index: Int, count: Int): Int {
+    val forward = (index - page % count + count) % count
+    return page + if (forward > count / 2) forward - count else forward
 }

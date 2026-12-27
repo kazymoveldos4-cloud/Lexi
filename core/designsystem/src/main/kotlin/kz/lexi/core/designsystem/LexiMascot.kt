@@ -64,7 +64,7 @@ fun LexiMascot(
                         launch {
                             while (isActive) {
                                 delay(Random.nextLong(3000, 6001))
-                                if (pose == MascotState.Sleep) continue
+                                if (pose != MascotState.Idle && pose != MascotState.Thinking) continue
                                 blink.animateTo(1f, tween(MascotState.Blink.durationMs / 2))
                                 blink.animateTo(0f, tween(MascotState.Blink.durationMs / 2))
                             }
@@ -86,7 +86,10 @@ fun LexiMascot(
             }
         }
     }
-    val touch = if (onTap != null) Modifier.clickable(role = Role.Button, onClick = onTap) else Modifier
+    val touch = if (onTap != null) Modifier.clickable(
+        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+        indication = null, role = Role.Button, onClick = onTap,
+    ) else Modifier
     Canvas(modifier.then(touch).semantics { contentDescription = type.name }.graphicsLayer {
         val t = reaction.value
         val pulse = sin(t * Tau / 2).coerceAtLeast(0f)
@@ -147,6 +150,6 @@ fun LexiMascot(
             drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
                 listOf(type.accent.copy(alpha = .65f * pulse), type.accent.copy(alpha = 0f))))
         }
-        art.draw(this, closed, gaze, smile, 1f)
+        art.draw(this, closed, gaze, smile)
     }
 }

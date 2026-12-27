@@ -1,101 +1,77 @@
 package kz.lexi.core.designsystem
 
 import android.content.res.Resources
+import android.graphics.Matrix
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.util.Xml
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import org.xmlpull.v1.XmlPullParser
+import kotlin.math.abs
 
-// Only the five bundled Figma exports use this fixed layer contract.
+// Home / V4 Polish exports share a 128-unit crop and six ordered paths.
 internal class MascotArtwork(resources: Resources, type: MascotType) {
-    private val parts = mutableMapOf<String, Path>()
-    private val paints = mutableMapOf<String, Color>()
+    private val paths = ArrayList<Path>(6)
     private val body: Brush
-    private val halo: Brush
-    private val width: Float
-    private val stroke: Stroke
+    private val ink = Color(0xFF17232D)
+    private val stroke = Stroke(4.46667f, cap = StrokeCap.Round)
 
     init {
         val parser = Xml.newPullParser()
-        fun attr(name: String) = parser.getAttributeValue(null, name)
-        fun number(name: String) = attr(name).toFloat()
-        fun color(value: String) = Color(android.graphics.Color.parseColor(value))
-        val stops = mutableListOf<Pair<Float, Color>>()
-        var start = Offset.Zero
-        var end = Offset.Zero
-        var view = 0f
-        var line = 0f
+        val stops = mutableListOf<Int>()
+        val matrix = Matrix()
         resources.openRawResource(type.artwork).use { stream ->
             parser.setInput(stream, "UTF-8")
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
+                fun attr(key: String) = requireNotNull(parser.getAttributeValue(null, key))
                 when (parser.name) {
-                    "svg" -> view = number("width")
-                    "path" -> {
-                        val id = attr("id")
-                        parts[id] = PathParser().parsePathString(attr("d")).toPath()
-                        val paint = attr("fill") ?: attr("stroke")
-                        if (!paint.startsWith("url")) paints[id] = color(paint)
-                        if (id == "Smile") line = number("stroke-width")
+                    "path" -> paths += PathParser().parsePathString(attr("d")).toPath()
+                    "stop" -> stops += android.graphics.Color.parseColor(attr("stop-color"))
+                    "radialGradient" -> {
+                        val (x, y, rx, ry) = attr("gradientTransform")
+                            .removePrefix("translate(").removeSuffix(")")
+                            .replace(") scale(", " ").split(" ").map(String::toFloat)
+                        matrix.setScale(rx, ry)
+                        matrix.postTranslate(x, y)
                     }
-                    "linearGradient" -> {
-                        start = Offset(number("x1"), number("y1"))
-                        end = Offset(number("x2"), number("y2"))
-                    }
-                    "stop" -> stops += (attr("offset")?.toFloat() ?: 0f) to
-                        color(attr("stop-color")).copy(alpha = attr("stop-opacity")?.toFloat() ?: 1f)
                 }
             }
         }
-        width = view
-        stroke = Stroke(line, cap = StrokeCap.Round)
-        val glow = parts.getValue("Vector").getBounds()
-        halo = Brush.radialGradient(*stops.take(2).toTypedArray(), center = glow.center, radius = glow.width / 2)
-        body = Brush.linearGradient(*stops.drop(2).toTypedArray(), start = start, end = end)
+        check(paths.size == 6 && stops.size == 2)
+        body = ShaderBrush(RadialGradient(0f, 0f, 1f, stops.first(), stops.last(),
+            Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) })
     }
 
-    fun draw(scope: DrawScope, blink: Float, gaze: Float, smile: Float, glow: Float) = with(scope) {
-        val scale = size.minDimension / width
+    fun draw(scope: DrawScope, blink: Float, gaze: Float, smile: Float) = with(scope) {
+        val factor = size.minDimension / 128f
         withTransform({
-            translate((size.width - size.minDimension) / 2, (size.height - size.minDimension) / 2)
-            scale(scale, scale, Offset.Zero)
+            translate(center.x, center.y)
+            scale(factor, factor, Offset.Zero)
+            translate(-196.5f, -121f)
         }) {
-            drawPath(parts.getValue("Vector"), halo, alpha = glow)
-            drawPath(parts.getValue("Body"), body)
-            fun eye(white: String, pupil: String, glint: String) {
-                val path = parts.getValue(white)
-                val bounds = path.getBounds()
-                val ink = paints.getValue(pupil)
-                if (blink >= .93f) {
-                    val lid = bounds.size.copy(height = bounds.height * .52f)
-                    drawArc(ink, 15f, 150f, false, bounds.topLeft + Offset(0f, bounds.height * .12f),
-                        lid, style = stroke)
-                } else {
-                    scale(1f, 1f - blink, bounds.center) {
-                        drawPath(path, paints.getValue(white))
-                        clipPath(path) {
-                            translate(gaze * bounds.width * .17f, -kotlin.math.abs(gaze) * .5f) {
-                                drawPath(parts.getValue(pupil), ink)
-                                drawPath(parts.getValue(glint), paints.getValue(glint))
-                            }
+            drawPath(paths[0], body)
+            for (i in 1..2) {
+                // The dark pupil fills the entire aperture in the neutral SVG.
+                val pupil = paths[i]
+                val pivot = pupil.getBounds().center
+                scale(1f, (1f - blink).coerceAtLeast(.10f), pivot) {
+                    translate(gaze * 1.8f, -abs(gaze)) {
+                        drawPath(pupil, ink)
+                        if (blink < .9f) translate(gaze * .65f) {
+                            drawPath(paths[i + 2], Color.White, alpha = .65f)
                         }
                     }
                 }
             }
-            eye("EyeLeft", "PupilLeft", "Vector_2")
-            eye("EyeRight", "PupilRight", "Vector_3")
-            val mouth = parts.getValue("Smile")
-            // Reflect just the mouth for a frown.
-            val pivot = mouth.getBounds().center
+            val mouth = paths[5]
             val joy = smile.coerceAtLeast(0f)
-            val bend = 1f + .85f * joy + 2.2f * smile.coerceAtMost(0f)
-            withTransform({
-                translate(0f, stroke.width * joy)
-                scale(1f + .28f * kotlin.math.abs(smile), bend, pivot)
-            }) {
-                drawPath(mouth, paints.getValue("Smile"), style = stroke)
+            val bend = 1f + .48f * joy + 2f * smile.coerceAtMost(0f)
+            scale(1f + .18f * abs(smile), bend, Offset(196.5f, 144.333f)) {
+                drawPath(mouth, ink, style = stroke)
             }
         }
     }
