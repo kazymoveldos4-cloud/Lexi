@@ -20,7 +20,8 @@ select pg_temp.ok(not has_function_privilege('anon',oid,'execute')
     from pg_proc where oid='public.commit_review(uuid,uuid,uuid,text,timestamptz,bigint)'::regprocedure;
 select pg_temp.ok(not has_schema_privilege('authenticated','lexi_private','usage') and
     not has_function_privilege('authenticated','lexi_private.stamp()','execute'),'private');
-select pg_temp.ok(count(*)=6 and bool_and(relrowsecurity and
+-- Six tables of the base schema and learning_preferences.
+select pg_temp.ok(count(*)=7 and bool_and(relrowsecurity and
     not has_any_column_privilege('anon',oid,'SELECT,UPDATE,INSERT,REFERENCES') and
     not has_table_privilege('authenticated',oid,'DELETE,TRUNCATE,UPDATE,INSERT') and
     not has_column_privilege('authenticated',oid,'server_revision','INSERT,UPDATE') and
