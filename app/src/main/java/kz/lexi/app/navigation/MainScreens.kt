@@ -182,10 +182,10 @@ import kz.lexi.feature.home.HomeUiState
 }
 
 @Composable internal fun ProfileMain(name: String, personal: () -> Unit, plan: () -> Unit, picker: () -> Unit,
-    notifications: () -> Unit, logout: () -> Unit) {
+    notifications: () -> Unit, logout: () -> Unit, appearance: () -> Unit = picker) {
     val type = LocalCompanion.current.type
     var confirm by rememberSaveable { mutableStateOf(false) }
-    val actions = listOf(personal, plan, picker, picker, notifications, { confirm = true })
+    val actions = listOf(personal, plan, picker, appearance, notifications, { confirm = true })
     val icons = listOf(R.drawable.main_person, R.drawable.main_plan, R.drawable.main_companion,
         R.drawable.main_theme, R.drawable.main_bell, R.drawable.main_logout)
     MainColumn {

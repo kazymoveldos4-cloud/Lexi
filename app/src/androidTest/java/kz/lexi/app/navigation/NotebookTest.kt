@@ -53,13 +53,14 @@ class NotebookTest {
             }
             var selected = emptyList<MistakeEntry>()
             ui.setContent { NotebookContent(state,{},{ selected=it }) }
+            ui.onNodeWithText("house").performScrollTo().performClick()
             ui.onNodeWithText("Сенің жауабың: hose").performScrollTo().assertIsDisplayed()
             InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { dir ->
                 File(dir,"notebook.png").outputStream().use {
                     ui.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
                 }
             }
-            ui.onNodeWithText("Қателерді қайталау",substring=true).performScrollTo().performClick()
+            ui.onNodeWithText("Қайталау").performClick()
             ui.waitForIdle()
             runBlocking {
                 store.practice(owner,"test",selected.map { it.last.question },practice,1)

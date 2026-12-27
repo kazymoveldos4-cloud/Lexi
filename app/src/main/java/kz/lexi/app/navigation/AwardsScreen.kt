@@ -12,6 +12,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import kz.lexi.app.R
 import java.time.*
 import kz.lexi.core.designsystem.*
 
@@ -44,33 +50,30 @@ internal fun AwardSummary(section: String, open: () -> Unit) {
 
 @Composable
 internal fun AwardsScreen(state: AwardsState, back: () -> Unit) {
-    var filter by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<Award?>(null) }
-    LazyVerticalGrid(GridCells.Fixed(3), contentPadding=PaddingValues(12.dp),
-        horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(3), contentPadding=PaddingValues(horizontal=24.dp,vertical=16.dp),
+        horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(span={ GridItemSpan(3) }) {
             Column {
-                TextButton(back) { Text("‹ Артқа") }
-                LexiMascot(LocalCompanion.current.type,Modifier.size(82.dp))
-                Text("Жетістіктер",Modifier.semantics { heading() },style=LexiType.heading)
-                Text("Алынған: "+state.detected.size+"/9 · Күндік серия: "+state.activity.current)
-                LexiProgressBar(state.detected.size/9f,"Жинақ")
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf("Барлығы","Алынған","Құлыпталған").forEachIndexed { i,label ->
-                        LexiChip(label,filter==i,{filter=i})
-                    }
-                }
+                LibraryHeader("Жетістіктер",back)
+                Text("${state.detected.size} / 9 жетістік",Modifier.padding(vertical=12.dp),
+                    style=LexiType.button,color=libraryAccent)
+                LinearProgressIndicator({state.detected.size/9f},Modifier.fillMaxWidth().height(8.dp),
+                    color=libraryAccent,trackColor=Adaptive.panel,drawStopIndicator={})
+                Spacer(Modifier.height(12.dp))
             }
         }
-        items(Award.entries.filter { filter==0 || (filter==1)==(it in state.detected) },key={it.name}) { award ->
+        items(Award.entries,key={it.name}) { award ->
             val owned = award in state.detected
-            Surface(onClick={selected=award},shape=LexiShapes.card,
-                color=if(owned) Adaptive.selected else Adaptive.panel,contentColor=Adaptive.text) {
-                Column(Modifier.padding(9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    LexiSticker(award.art,size=64.dp)
-                    Text(award.title,style=LexiType.label)
-                    Text(if(owned) "✓ Алынған" else state.values[award].toString()+"/"+award.goal,style=LexiType.caption)
-                    LexiProgressBar(if(owned) 1f else state.ratio(award),award.title)
+            Surface(onClick={selected=award},shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                color=Adaptive.panel,contentColor=Adaptive.text) {
+                Column(Modifier.heightIn(min=141.dp).padding(horizontal=4.dp,vertical=10.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween) {
+                    BadgeArt(award,Modifier.size(64.dp).alpha(if(owned) 1f else .25f))
+                    Text(award.title,style=LexiType.label.copy(fontSize=12.sp),textAlign=TextAlign.Center,
+                        color=if(owned) Adaptive.text else Adaptive.supporting)
+                    if(owned) Text("Алынды",color=libraryAccent,style=LexiType.caption)
+                    else Icon(painterResource(R.drawable.award_lock),"Құлыпталған",tint=Adaptive.supporting)
                 }
             }
         }
@@ -78,7 +81,7 @@ internal fun AwardsScreen(state: AwardsState, back: () -> Unit) {
     selected?.let { item ->
         LexiDialog({selected=null},title={Text(item.title)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                LexiSticker(item.art,size=130.dp)
+                BadgeArt(item,Modifier.size(130.dp))
                 Text(item.rule)
                 val value = state.values.getValue(item)
                 Text("Қазіргі көрсеткіш: "+value+" / "+item.goal)
@@ -90,17 +93,58 @@ internal fun AwardsScreen(state: AwardsState, back: () -> Unit) {
     }
 }
 
+private val badgeResources = listOf(R.drawable.award_0,R.drawable.award_1,R.drawable.award_2,
+    R.drawable.award_3,R.drawable.award_4,R.drawable.award_5,R.drawable.award_6,R.drawable.award_7,R.drawable.award_8)
+
+@Composable
+private fun BadgeArt(item: Award, modifier: Modifier) {
+    Image(painterResource(badgeResources[item.ordinal]),null,modifier)
+}
+
 @Composable
 internal fun AwardCelebration(items: List<Award>, dismiss: () -> Unit) {
-    val actor = remember { MascotAnimationController() }
-    LaunchedEffect(Unit) { actor.send(MascotEvent.Correct) }
-    LexiDialog(dismiss,title={Text("Жаңа жетістік!")},text={
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.background(Brush.radialGradient(listOf(Adaptive.Peach,Color.Transparent)))) {
-                LexiAnimatedSticker(items.first().art,StickerMotion.RewardPop,size=128.dp)
+    if (items.isEmpty()) return
+    var index by rememberSaveable(items) { mutableIntStateOf(0) }
+    val choice = LocalCompanion.current
+    androidx.compose.ui.window.Dialog(dismiss,properties=androidx.compose.ui.window.DialogProperties(
+        usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+        LexiScaffold(choice,ScaffoldDefaults.contentWindowInsets,{}) { padding ->
+            Box(Modifier.padding(padding)) {
+                key(items[index]) {
+                    RewardContent(items[index],dismiss) {
+                        if (index < items.lastIndex) index++ else dismiss()
+                    }
+                }
             }
-            LexiMascot(LocalCompanion.current.type,Modifier.size(72.dp),actor)
-            Text(items.joinToString(" · ") { it.title },style=LexiType.button)
         }
-    },confirmButton={TextButton(dismiss) { Text("Керемет!") }})
+    }
+}
+
+@Composable
+internal fun RewardContent(item: Award, back: () -> Unit, accept: () -> Unit) {
+    val colors = listOf(libraryAccent,Color(0xFFFF9900),Color(0xFF159B58),Color(0xFFE90075))
+    val motion = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(item) {
+        if (android.animation.ValueAnimator.areAnimatorsEnabled())
+            motion.animateTo(1f,androidx.compose.animation.core.tween(1400))
+        else motion.snapTo(1f)
+    }
+    SettingsPage("",back) {
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().height(268.dp),contentAlignment=Alignment.Center) {
+            Canvas(Modifier.matchParentSize()) {
+                repeat(24) { i ->
+                    drawCircle(colors[i%4],3.dp.toPx(),androidx.compose.ui.geometry.Offset(
+                        size.width*((i*37)%101)/101f,size.height*(((i*17)%23)/23f+motion.value)%size.height))
+                }
+            }
+            BadgeArt(item,Modifier.size(254.dp).scale(.84f+.16f*motion.value))
+        }
+        Text("Жаңа жетістік!",Modifier.fillMaxWidth(),style=LexiType.display,textAlign=TextAlign.Center)
+        Text(item.title,Modifier.fillMaxWidth().padding(vertical=14.dp),style=LexiType.heading,
+            color=libraryAccent,textAlign=TextAlign.Center)
+        Text(item.rule,Modifier.fillMaxWidth(),style=LexiType.body,textAlign=TextAlign.Center)
+        Spacer(Modifier.weight(1f))
+        LexiPrimaryButton("Керемет!",accept,fill=libraryAccent,foreground=Color.White)
+    }
 }

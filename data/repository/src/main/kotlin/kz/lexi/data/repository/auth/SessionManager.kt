@@ -67,6 +67,21 @@ class SessionManager(
         return graceMillis(session)
     }
 
+    // Display only. Never use a decoded claim to authenticate or authorize a request.
+    suspend fun profileEmail(owner: UUID, epoch: UUID): String? = lock.withLock {
+        if (remainingLocked(AccountKey(owner,epoch)) <= 0) return@withLock null
+        val segment = saved?.tokens?.access?.split('.')?.getOrNull(1) ?: return@withLock null
+        try {
+            val claims = org.json.JSONObject(String(java.util.Base64.getUrlDecoder().decode(segment), Charsets.UTF_8))
+            if (claims.optString("sub") != owner.toString()) null
+            else claims.optString("email").takeIf { it.contains('@') && it.length <= 254 }
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: org.json.JSONException) {
+            null
+        }
+    }
+
     internal suspend fun remaining(key: AccountKey) = lock.withLock { remainingLocked(key) }
 
     internal suspend fun <T> localWrite(key: AccountKey, transaction: suspend (UUID) -> AppResult<T>): AppResult<T> =

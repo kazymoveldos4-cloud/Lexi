@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-164.5" android:translateY="-396.0">
+        <path android:pathData="M171.7 433.4C167.967 422.2 170.367 414.2 178.9 409.4C182.634 401.934 187.7 401.134 194.1 407C199.967 396.867 206.367 396.6 213.3 406.2C221.3 409.934 223.967 415.8 221.3 423.8C226.1 435 224.234 443.8 215.7 450.2C202.9 457.667 189.834 457.4 176.5 449.4C171.167 445.667 169.567 440.334 171.7 433.4Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="184.548" android:centerY="409.349" android:gradientRadius="53.8964" android:startColor="#FFDB37" android:endColor="#FF9900" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M189.3 435C191.73 435 193.7 431.777 193.7 427.8C193.7 423.824 191.73 420.6 189.3 420.6C186.87 420.6 184.9 423.824 184.9 427.8C184.9 431.777 186.87 435 189.3 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M203.701 435C206.131 435 208.101 431.777 208.101 427.8C208.101 423.824 206.131 420.6 203.701 420.6C201.271 420.6 199.301 423.824 199.301 427.8C199.301 431.777 201.271 435 203.701 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M188.1 427.8C188.851 427.8 189.46 426.725 189.46 425.4C189.46 424.075 188.851 423 188.1 423C187.349 423 186.74 424.075 186.74 425.4C186.74 426.725 187.349 427.8 188.1 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M202.501 427.8C203.252 427.8 203.861 426.725 203.861 425.4C203.861 424.075 203.252 423 202.501 423C201.75 423 201.141 424.075 201.141 425.4C201.141 426.725 201.75 427.8 202.501 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M190.1 439C194.366 443.267 198.633 443.267 202.9 439" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

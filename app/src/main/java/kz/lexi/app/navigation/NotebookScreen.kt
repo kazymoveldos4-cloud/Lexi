@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import kz.lexi.core.designsystem.*
@@ -47,7 +50,7 @@ internal fun NotebookContent(state: NotebookState, back: () -> Unit, train: (Lis
     var language by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("") }
     val filtered = state.entries.filter {
-        (status==0 || (status==1 && it.pending) || (status==2 && it.status==MistakeStatus.Resolved)) &&
+        it.status == MistakeStatus.entries[status] &&
             (language.isEmpty() || language==it.last.language) && (type.isEmpty() || type==it.type.name) &&
             listOf(it.last.source,it.last.translation,it.last.expected).any { text -> text.contains(search.trim(),true) }
     }
@@ -56,45 +59,79 @@ internal fun NotebookContent(state: NotebookState, back: () -> Unit, train: (Lis
         2 -> filtered.sortedByDescending { it.count }
         else -> filtered
     }
-    LazyColumn(Modifier.fillMaxSize().imePadding(),contentPadding=PaddingValues(20.dp),
-        verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item {
-            TextButton(back) { Text("‹ Артқа") }
-            LexiMascot(LocalCompanion.current.type,Modifier.size(76.dp))
-            Text("Қателер дәптері",Modifier.semantics { heading() },style=LexiType.heading)
-            Text("Қайталау қажет: "+state.pending.size+" · Түзетілген: "+state.resolved)
-            Text("Қайталауға: "+state.pending.distinctBy { it.last.word }.size+" сөз")
-            if (state.error != null) Text("Деректерді жүктеу мүмкін болмады")
-            if (state.entries.isEmpty()) Text("Жарайсың! Қате жоқ.")
-            LexiSearchBar(search,{search=it},"Сөз немесе аударма")
-            ChooseLanguage(studyLanguage(language),all=true) { language=it?.code.orEmpty() }
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("Барлығы","Қайталау қажет","Түзетілген").forEachIndexed { i,label ->
-                    LexiChip(label,status==i,{status=i})
+    var extra by rememberSaveable { mutableStateOf(false) }
+    val pending = rows.filter { it.pending }
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal=24.dp)) {
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(vertical=16.dp),
+            verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            item {
+                LibraryHeader("Қателер дәптері",back) {
+                    TextButton({ extra = !extra }) { Text("Сүзгі") }
+                }
+                Spacer(Modifier.height(14.dp))
+                Panel(104) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${state.pending.distinctBy { it.last.word }.size} сөз",style=LexiType.heading,color=libraryAccent)
+                            Text("Қайталауды қажет етеді",style=LexiType.label,color=Adaptive.supporting)
+                        }
+                        LexiMascot(LocalCompanion.current.type,Modifier.size(80.dp))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                LibraryQuery(search) { search=it }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf("Белсенді","Жаттығылған","Меңгерілген").forEachIndexed { i,label ->
+                        Surface(onClick={status=i},modifier=Modifier.weight(1f).semantics { selected=status==i },
+                            shape=androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                            color=if(status==i) libraryAccent else Adaptive.panel,
+                            contentColor=if(status==i) Color.White else Adaptive.text) {
+                            Box(Modifier.heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                                Text(label,style=LexiType.label.copy(fontSize=12.sp))
+                            }
+                        }
+                    }
+                }
+                if (extra) {
+                    ChooseLanguage(studyLanguage(language),all=true) { language=it?.code.orEmpty() }
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        LexiChip("Барлық жаттығулар",type.isEmpty(),{type=""})
+                        ExerciseType.entries.drop(1).forEach { mode -> LexiChip(mode.label,type==mode.name,{type=mode.name}) }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        listOf("Басымдық","Соңғы","Жиі").forEachIndexed { i,label -> LexiChip(label,order==i,{order=i}) }
+                    }
+                }
+                when {
+                    state.error != null -> Text("Деректерді жүктеу мүмкін болмады")
+                    state.busy -> LexiLoadingState()
+                    state.entries.isEmpty() -> Text("Жарайсың! Қате жоқ.")
+                    rows.isEmpty() -> Text("Сәйкес сөз табылмады")
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                LexiChip("Барлық жаттығулар",type.isEmpty(),{type=""})
-                ExerciseType.entries.drop(1).forEach { mode -> LexiChip(mode.label,type==mode.name,{type=mode.name}) }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("Басымдық","Соңғы","Жиі").forEachIndexed { i,label -> LexiChip(label,order==i,{order=i}) }
-            }
-            val pending = rows.filter { it.pending }
-            if (pending.isNotEmpty()) LexiPrimaryButton("Қателерді қайталау · "+pending.first().last.language,
-                { train(pending) },enabled=!state.busy)
-            if (rows.isEmpty() && state.entries.isNotEmpty()) Text("Сәйкес сөз табылмады")
-        }
-        items(rows,key={it.last.question.toString()}) { entry ->
-            val fact = entry.last
-            LexiCard(Modifier.fillMaxWidth()) {
-                Text(fact.source+" · "+fact.translation,style=LexiType.button)
-                Text(fact.language+" · "+entry.type.label+" · "+entry.difficulty.label)
-                Text("Сенің жауабың: "+fact.input)
-                Text("Күтілетін жауап: "+fact.expected)
-                Text("Қате саны: "+entry.count+" · "+Instant.ofEpochMilli(fact.time).atZone(ZoneId.systemDefault()).toLocalDate())
-                Text(if(fact.removed) "Сөз жойылған" else entry.status.label)
+            items(rows,key={it.last.question.toString()}) { entry ->
+                val fact = entry.last
+                var expanded by rememberSaveable { mutableStateOf(false) }
+                Panel(64,radius=16,click={expanded = !expanded}) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fact.source,style=LexiType.button)
+                            Text(fact.translation,style=LexiType.caption,color=Adaptive.supporting)
+                        }
+                        Text("${entry.count} қате",style=LexiType.label,color=Color(0xFFD94B50))
+                    }
+                    if (expanded) {
+                        Text(fact.language+" · "+entry.type.label+" · "+entry.difficulty.label)
+                        Text("Сенің жауабың: "+fact.input)
+                        Text("Күтілетін жауап: "+fact.expected)
+                        Text(Instant.ofEpochMilli(fact.time).atZone(ZoneId.systemDefault()).toLocalDate().toString())
+                        Text(if(fact.removed) "Сөз жойылған" else entry.status.label)
+                    }
+                }
             }
         }
+        if (pending.isNotEmpty()) LexiPrimaryButton("Қайталау", { train(pending) },
+            Modifier.padding(vertical=16.dp),enabled=!state.busy,fill=libraryAccent,foreground=Color.White)
     }
 }

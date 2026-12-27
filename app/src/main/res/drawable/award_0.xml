@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-47.5" android:translateY="-243.0">
+        <path android:pathData="M55.5005 280.4C51.2338 269.733 53.9005 262.533 63.5005 258.8C64.0338 248.133 69.9005 245.467 81.1005 250.8C91.7672 247.067 98.1672 250.8 100.3 262C107.234 266.267 108.567 274.267 104.3 286C103.234 296.133 94.9672 301.2 79.5005 301.2C64.0338 301.2 56.0338 294.267 55.5005 280.4Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="67.8972" android:centerY="257.685" android:gradientRadius="53.2073" android:startColor="#B273FF" android:endColor="#7024E8" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M72.3004 282C74.7304 282 76.7004 278.777 76.7004 274.8C76.7004 270.824 74.7304 267.6 72.3004 267.6C69.8703 267.6 67.9004 270.824 67.9004 274.8C67.9004 278.777 69.8703 282 72.3004 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M86.7008 282C89.1308 282 91.1008 278.777 91.1008 274.8C91.1008 270.824 89.1308 267.6 86.7008 267.6C84.2707 267.6 82.3008 270.824 82.3008 274.8C82.3008 278.777 84.2707 282 86.7008 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M71.1002 274.8C71.8513 274.8 72.4602 273.725 72.4602 272.4C72.4602 271.075 71.8513 270 71.1002 270C70.3491 270 69.7402 271.075 69.7402 272.4C69.7402 273.725 70.3491 274.8 71.1002 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M85.5006 274.8C86.2517 274.8 86.8606 273.725 86.8606 272.4C86.8606 271.075 86.2517 270 85.5006 270C84.7495 270 84.1406 271.075 84.1406 272.4C84.1406 273.725 84.7495 274.8 85.5006 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M73.0996 286C77.3663 290.267 81.6329 290.267 85.8996 286" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

@@ -1,6 +1,7 @@
 package kz.lexi.app.navigation
 
 import java.time.*
+import kz.lexi.feature.onboarding.*
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -166,6 +167,20 @@ internal class SettingsViewModel(
             }
         }
     }
+    fun saveLearning(store: PlanStore, preferences: LearningPreferences, goal: Int) {
+        val before = state.value.settings ?: return
+        if (state.value.saving || !session.valid()) return
+        change { it.copy(saving=true,error=null) }
+        task({ error -> change { it.copy(saving=false,error=error) } }) {
+            if (!preferences.valid || goal <= 0) invalidField("learning")
+            if (before.dailyReviewGoal != goal) UpdateDailyGoalUseCase(settings)(owner,goal).get()
+            if (!store.save(OnboardingDraft(OnboardingStep.Plan,preferences),true)) {
+                throw ActionFailure(StorageError.WRITE)
+            }
+            change { it.copy(saving=false,savedVersion=it.savedVersion+1) }
+        }
+    }
+
     fun onAction(action: ProfileUiAction) {
         if (!session.valid() || state.value.saving) return
         if (action == ProfileUiAction.Retry) return refresh()

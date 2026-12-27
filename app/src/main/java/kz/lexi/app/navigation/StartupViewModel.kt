@@ -28,6 +28,9 @@ internal class StartupViewModel @Inject constructor(
     private val companions = MascotPreferences(store)
     private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
     override val state = auth.asStateFlow()
+    suspend fun profileEmail(session: ScreenSession) =
+        sessions.profileEmail(session.key.owner, session.key.epoch)?.takeIf { session.valid() }
+
     fun plans(session: ScreenSession, editing: Boolean = false) = PlanStore(store, session, editing)
 
     private val failure = MutableStateFlow(false)

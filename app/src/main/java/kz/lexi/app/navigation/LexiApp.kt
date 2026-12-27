@@ -209,7 +209,42 @@ internal fun LexiHost(
                             }
                             composable<EditPlan> { source ->
                                 val back = { if (nav.active(source)) nav.popBackStack(); Unit }
-                                OnboardingRoute(startup?.plans(checkNotNull(account), editing = true), back, true) { back() }
+                                if (models != null && startup != null && account != null) {
+                                    val vm = viewModel { SettingsViewModel(account, models.settings) }
+                                    val state by vm.state.collectUiState()
+                                    val store = remember(account.key) { startup.plans(account,editing=true) }
+                                    val prefs by produceState<kz.lexi.feature.onboarding.LearningPreferences?>(null,store) {
+                                        value = store.load()?.answers
+                                    }
+                                    LaunchedEffect(state.savedVersion) { if(state.savedVersion>0) back() }
+                                    val plan = prefs
+                                    val settings = state.settings
+                                    if (plan != null && plan.valid && settings != null) {
+                                        StudySettings(plan,settings.dailyReviewGoal,state.saving,back,
+                                            { nav.open(source,Settings) }) { p,g -> vm.saveLearning(store,p,g) }
+                                    } else if (plan != null && !plan.valid) {
+                                        OnboardingRoute(store,back,true) { back() }
+                                    }
+                                    state.error?.let { error -> Failure(error) { vm.onAction(ProfileUiAction.Retry) } }
+                                }
+                            }
+                            composable<Appearance> { source ->
+                                val scope = rememberCoroutineScope()
+                                var saving by remember { mutableStateOf(false) }
+                                var error by remember { mutableStateOf(false) }
+                                val back = { if(nav.active(source) && !saving) nav.popBackStack(); Unit }
+                                androidx.activity.compose.BackHandler(onBack=back)
+                                AppearanceSettings(root.companion,saving,back) { choice ->
+                                    if (!saving && account?.valid()==true && nav.active(source)) {
+                                        saving=true
+                                        scope.launch {
+                                            val success=saveCompanion(account,choice)
+                                            saving=false
+                                            if(success) back() else error=true
+                                        }
+                                    }
+                                }
+                                if(error) Text("Сақтау мүмкін болмады")
                             }
                             composable<CompanionPicker> { source ->
                                 val scope = rememberCoroutineScope()
@@ -371,20 +406,39 @@ internal fun LexiHost(
                                         profile == null -> kz.lexi.core.designsystem.LexiLoadingState()
                                         else -> ProfileMain(profile.displayName, { nav.open(source, PersonalDetails) },
                                             { nav.open(source, EditPlan) }, { nav.open(source, CompanionPicker) },
-                                            { nav.open(source, Notifications) }, { vm.onAction(ProfileUiAction.SignOut) })
+                                            { nav.open(source, Notifications) }, { vm.onAction(ProfileUiAction.SignOut) },
+                                            { nav.open(source, Appearance) })
                                     }
                                 }
                             }
                             composable<Notifications> { source ->
-                                if (models != null) SettingsScreen(viewModel { SettingsViewModel(checkNotNull(account), models.settings) },
-                                    root, back = { if (nav.active(source)) nav.popBackStack() },
-                                    logout = { if (nav.active(source) && account?.valid() == true) logout(root.session.owner) },
-                                    reminder = true)
+                                if (models != null && account != null) {
+                                    val vm = viewModel { SettingsViewModel(account, models.settings) }
+                                    val state by vm.state.collectUiState()
+                                    val back = { if(nav.active(source)) nav.popBackStack(); Unit }
+                                    LaunchedEffect(state.savedVersion) { if(state.savedVersion>0) back() }
+                                    state.settings?.let { prefs ->
+                                        NotificationSettings(prefs.reminderTime,state.saving,back) {
+                                            vm.onAction(ProfileUiAction.UpdateReminder(it))
+                                        }
+                                    }
+                                    Failure(state.error) { vm.onAction(ProfileUiAction.Retry) }
+                                }
                             }
                             composable<PersonalDetails> { source ->
-                                if (models != null) ProfileScreen(viewModel {
-                                    ProfileViewModel(checkNotNull(account), models.users, models, logout)
-                                }, root, { nav.open(source, CompanionPicker) }, { nav.open(source, EditPlan) }, awards={ nav.open(source,Awards) }) { nav.open(source, Settings) }
+                                if (models != null && account != null) {
+                                    val vm = viewModel { ProfileViewModel(account,models.users,models,logout) }
+                                    val state by vm.state.collectUiState()
+                                    val email by produceState<String?>(null,account.key) { value=startup?.profileEmail(account) }
+                                    val back = { if(nav.active(source)) nav.popBackStack(); Unit }
+                                    LaunchedEffect(state.savedVersion) { if(state.savedVersion>0) back() }
+                                    state.profile?.let { profile ->
+                                        PersonalInfo(profile.displayName,email,state.saving,back) {
+                                            vm.onAction(ProfileUiAction.Rename(it))
+                                        }
+                                    }
+                                    Failure(state.error) { vm.onAction(ProfileUiAction.Retry) }
+                                }
                                 else Placeholder(R.string.profile) {
                                     Action(R.string.settings) { nav.open(source, Settings) }
                                     if (root.session.offline) Text(stringResource(R.string.offline_mode))

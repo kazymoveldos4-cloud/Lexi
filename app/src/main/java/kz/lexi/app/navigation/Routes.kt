@@ -20,6 +20,7 @@ internal sealed interface MainTab
 @Serializable internal data object StudyHub : MainTab
 @Serializable internal data object Statistics : MainTab
 @Serializable internal data object Profile : MainTab
+@Serializable internal data object Appearance
 @Serializable internal data object EditPlan
 @Serializable internal data object CompanionPicker
 @Serializable internal data object Settings
