@@ -28,7 +28,7 @@
 | 11 | Восстановление облачных данных | `SyncTest.newDeviceRestoresWordsHistoryAndSettings` | Слова, прогресс и XP подтверждены 27.12 |
 | 12 | Отсутствие дубликатов | `SyncTest.samePairFromTwoDevicesBecomesOneWord` | Нет |
 | 13 | Отсутствие повторного XP | `SyncTest.lostRepliesNeverDuplicateAnswers` | Подтверждено 27.12 для повторного обмена |
-| 14 | Изоляция двух аккаунтов | `SyncTest.accountsStaySeparateOnOneDevice` | Подтверждена 22.12, для кода V4 нет |
+| 14 | Изоляция двух аккаунтов | `SyncTest.accountsStaySeparateOnOneDevice` | Подтверждена 27.12 кодом V4 |
 | 15 | Перезапуск после потери соединения | `SyncTest.restartedProcessContinuesInterruptedExchange`, `SessionNetworkTest` | Нет |
 | 16 | Истечение токена | `SessionNetworkTest`, `SessionTest.rejectedRefreshClearsSession` | Обновление токена подтверждено 27.12 |
 | 17 | Частичный сбой обмена | `SyncTest.refusedSettingsDoNotBlockLearningData` | Нет |
