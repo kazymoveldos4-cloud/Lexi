@@ -85,7 +85,11 @@ class LiveCloudTest {
             db.close()
         }
 
-        suspend fun signIn(account: Account): UUID = auth.signIn(account.email, account.password).ok().id
+        suspend fun signIn(account: Account): UUID = when (val result = auth.signIn(account.email, account.password)) {
+            is AppResult.Success -> result.value.id
+            is AppResult.Failure -> throw AssertionError(
+                "Sign-in refused for account ${if (account === accounts[0]) "A" else "B"}: ${result.error}")
+        }
 
         suspend fun add(owner: UUID, text: String): Word {
             val now = clock.now()
