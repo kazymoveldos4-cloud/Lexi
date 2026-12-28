@@ -1,6 +1,8 @@
 package kz.lexi.data.database
 
 import androidx.room.withTransaction
+import kz.lexi.core.model.LearningSession
+import kz.lexi.data.database.mapper.entity
 import java.time.Instant
 import java.util.UUID
 import kz.lexi.data.database.entity.*
@@ -31,10 +33,39 @@ class ExerciseStore(private val db: LexiDatabase) {
         }
         require(rows.isNotEmpty())
         val language = db.wordDao().getWord(owner,rows.first().wordId)!!.language.code
+        fun signature(items: List<ExerciseQuestionEntity>) =
+            items.map { it.wordId to it.mode.substringBefore("/") }.toSet()
+        val target = signature(rows)
+        for (candidate in dao.notebooks(owner,epoch,language)) {
+            if (signature(dao.questions(owner,candidate.id)) == target) return@withTransaction candidate.id
+        }
         create(ExerciseSessionEntity(id,owner,epoch,language,1,"notebook",null,at,null,"open"),
             rows.mapIndexed { index,q -> q.copy(position=index) })
+        id
     }
-    suspend fun active(owner: UUID, epoch: String) = dao.active(owner,epoch)
+
+    suspend fun active(owner: UUID, epoch: String, language: String, mode: String,
+        lesson: String?, graded: Boolean = true) =
+        dao.active(owner, epoch, language, mode, lesson, graded)
+
+    // Recheck inside Room's writer transaction, including concurrent launches from different screens.
+    suspend fun open(row: ExerciseSessionEntity, questions: List<ExerciseQuestionEntity>,
+        learning: LearningSession?, valid: () -> Boolean): UUID = db.withTransaction {
+        check(valid())
+        val mode = questions.first().mode
+        require(questions.all { it.mode == mode })
+        require(row.learningSessionId == learning?.id)
+        active(row.userId, row.epoch, row.language, mode, row.lessonId, learning != null)
+            ?.let { return@withTransaction it.id }
+        if (learning != null) {
+            require(learning.userId == row.userId && learning.language.code == row.language)
+            db.learningSessionDao().insert(row.userId, learning.entity())
+        }
+        create(row, questions)
+        check(valid())
+        row.id
+    }
+
     suspend fun draft(owner: UUID, epoch: String, question: UUID, value: String) =
         dao.draft(owner,epoch,question,value)
     suspend fun read(owner: UUID, id: UUID, epoch: String): ExerciseSnapshot? = db.withTransaction {

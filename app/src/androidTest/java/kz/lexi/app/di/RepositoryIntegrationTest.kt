@@ -123,6 +123,82 @@ class RepositoryIntegrationTest {
         Unit
     }
 
+    @Test fun independentExerciseModes() = runBlocking(Dispatchers.IO) {
+        val storage = context.startupStore
+        val prefs = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
+            setOf(LearningInterest.Tech),DailyStudyDuration.Five,MascotChoice())
+        val modes = listOf(ExerciseType.Quiz, ExerciseType.Writing, ExerciseType.Listening,
+            ExerciseType.Dictation, ExerciseType.Blank, ExerciseType.Flashcards)
+        try {
+            storage.edit { it[plan(owner)] = OnboardingDraft(OnboardingStep.Plan,prefs).encode() }
+            Store().use { local ->
+                local.auth.signIn("local@example.invalid","test-only-value").ok()
+                offline = true
+                val account = AuthState.Confirmed(owner,local.manager.active.value!!.epoch,true)
+                val auth = MutableStateFlow<AuthState>(account)
+                val models = ScreenModels(local.users,local.settings,local.dictionary,local.words,local.learning,
+                    local.stats,clock,IdGenerator.RANDOM,local.db,PathStorage(context),SessionModule.catalog(local.scope,local.local))
+                val store = kz.lexi.data.database.ExerciseStore(local.db)
+                val epoch = account.epoch.toString()
+                val ids = mutableMapOf<ExerciseType,UUID>()
+                val saved = SavedStateHandle()
+                suspend fun open(mode: ExerciseType, handle: SavedStateHandle = SavedStateHandle()) =
+                    withContext(Dispatchers.Main) {
+                        ExerciseSessionViewModel(ScreenSession(account,auth),models,Learning(en.code,mode=mode.name),handle)
+                    }
+                suspend fun ExerciseSessionViewModel.ready() = withTimeout(10_000) {
+                    val value = state.first { !it.busy }
+                    assertNull(value.error)
+                    checkNotNull(value.snapshot)
+                }
+                suspend fun ExerciseSessionViewModel.play(mode: ExerciseType) {
+                    val q = checkNotNull(ready().current)
+                    withContext(Dispatchers.Main) {
+                        answer(q.id,0,if(mode == ExerciseType.Flashcards) "GOOD" else q.expected)
+                    }
+                    assertTrue(ready().attempts.last().correct)
+                    withContext(Dispatchers.Main) { next(q.id) }
+                    ready()
+                }
+                try {
+                    val pool = models.paths.catalog().filter { it.language == en }.take(5)
+                    for (entry in pool) SaveWordUseCase(local.words,clock)(owner,entry.word(owner,at)).ok()
+                    for (mode in modes) {
+                        // Deliberately pass the last mode's saved id to a different route.
+                        val vm = open(mode,saved)
+                        val initial = vm.ready()
+                        assertEquals(mode.name,initial.questions.first().mode)
+                        ids[mode] = initial.session.id
+                        repeat(if(mode == ExerciseType.Quiz) 4 else 2) { vm.play(mode) }
+                        if(mode == ExerciseType.Writing) assertEquals(4,open(ExerciseType.Quiz).ready().attempts.size)
+                        if(mode == ExerciseType.Listening) assertEquals(2,open(ExerciseType.Writing).ready().attempts.size)
+                    }
+                    assertEquals(6,ids.values.toSet().size)
+                    val snapshots = modes.map { mode ->
+                        val snap = open(mode).ready()
+                        assertEquals(ids[mode],snap.session.id)
+                        assertEquals(if(mode == ExerciseType.Quiz) 4 else 2,snap.current!!.position)
+                        snap
+                    }
+                    assertEquals(6,snapshots.map { it.session.learningSessionId }.toSet().size)
+                    assertEquals(30,snapshots.flatMap { it.questions }.map { it.id }.toSet().size)
+                    assertEquals(14,snapshots.flatMap { it.attempts }.map { it.id }.toSet().size)
+                    val quiz = open(ExerciseType.Quiz)
+                    quiz.play(ExerciseType.Quiz)
+                    assertEquals("done",quiz.ready().session.status)
+                    val results = ids.values.map { store.read(owner,it,epoch)!! }
+                    assertEquals(5,results.count { it.session.status == "open" && it.current?.position == 2 })
+                    assertEquals(5,results.sumOf { it.attempts.count { row -> row.reviewId != null } })
+                    assertEquals(50L,results.sumOf { it.earnedXp })
+                    assertEquals(5,results.sumOf { local.learning.history(owner,it.session.learningSessionId!!).ok().size })
+                    for (word in results.flatMap { it.questions }.map { it.wordId }.distinct())
+                        assertEquals(1L,local.learning.progress(owner,word).ok()!!.correctCount.toLong())
+                } finally { auth.value = AuthState.SignedOut }
+            }
+        } finally { storage.edit { it.remove(plan(owner)) }; vault.clear(); context.deleteDatabase(name) }
+        Unit
+    }
+
     @Test fun sixOfflineSessions() = runBlocking(Dispatchers.IO) {
         val preferences = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
             setOf(LearningInterest.Tech),DailyStudyDuration.entries.first { it.minutes == 5 },MascotChoice())

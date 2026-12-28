@@ -38,8 +38,24 @@ internal interface ExerciseDao {
     @Query("UPDATE exercise_questions SET mode=:mode WHERE user_id=:owner AND id=:id")
     suspend fun markMode(owner: UUID, id: UUID, mode: String)
 
-    @Query("SELECT * FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch AND status='open' AND (lesson_id IS NULL OR lesson_id!='notebook') ORDER BY started_at DESC LIMIT 1")
-    suspend fun active(owner: UUID, epoch: String): ExerciseSessionEntity?
+    // Position zero retains the original mode, optionally suffixed with /audio or /text.
+    @Query("""
+        SELECT s.* FROM exercise_sessions s
+        JOIN exercise_questions q ON q.user_id=s.user_id AND q.session_id=s.id AND q.position=0
+        WHERE s.user_id=:owner AND s.epoch=:epoch AND s.status='open'
+          AND s.language=:language AND s.lesson_id IS :lesson
+          AND (s.learning_session_id IS NOT NULL) = :graded
+          AND (q.mode=:mode OR q.mode=:mode || '/audio' OR q.mode=:mode || '/text')
+        ORDER BY s.started_at DESC, s.id LIMIT 1
+    """)
+    suspend fun active(owner: UUID, epoch: String, language: String, mode: String,
+        lesson: String?, graded: Boolean): ExerciseSessionEntity?
+
+    @Query("""SELECT * FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch
+        AND status='open' AND language=:language AND lesson_id='notebook'
+        AND learning_session_id IS NULL ORDER BY started_at DESC, id""")
+    suspend fun notebooks(owner: UUID, epoch: String, language: String): List<ExerciseSessionEntity>
+
     @Query("UPDATE exercise_questions SET draft=:value WHERE user_id=:owner AND id=:question AND status='open' AND session_id IN (SELECT id FROM exercise_sessions WHERE user_id=:owner AND epoch=:epoch AND status='open')")
     suspend fun draft(owner: UUID, epoch: String, question: UUID, value: String)
     @Query("""

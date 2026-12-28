@@ -36,7 +36,7 @@ internal sealed interface MainTab
 @Serializable internal data object ActivityHistory
 @Serializable internal data object Notifications
 @Serializable internal data object PersonalDetails
-@Serializable internal data class Learning(val languageCode: String, val lessonId: String? = null, val mode: String = "Flashcards")
+@Serializable internal data class Learning(val languageCode: String, val lessonId: String? = null, val mode: String = "Flashcards", val exercise: Boolean = false)
 @Serializable internal data class LearningResult(val sessionId: String)
 
 internal sealed interface AuthState {

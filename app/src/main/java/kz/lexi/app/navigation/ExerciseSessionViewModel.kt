@@ -24,35 +24,52 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
     init { load() }
 
     fun load() = task(::failed) {
-        val restored = saved.get<String>("exerciseId")?.let(::validId)?.let { store.read(owner,it,epoch) }
-        if (restored != null) { show(restored); return@task }
+        val lang = studyLanguage(route.languageCode) ?: invalidField("language")
         if (route.mode == "Notebook") {
             val id = validId(route.lessonId.orEmpty()) ?: invalidField("session")
-            show(checkNotNull(store.read(owner,id,epoch)))
+            val notebook = store.read(owner,id,epoch) ?: invalidField("session")
+            if (notebook.session.lessonId != "notebook" || notebook.session.language != lang.code ||
+                notebook.session.learningSessionId != null) invalidField("session")
+            show(notebook)
             return@task
         }
-        val unfinished = store.active(owner,epoch)
-        if (unfinished != null) { show(checkNotNull(store.read(owner,unfinished.id,epoch))); return@task }
-        val lang = studyLanguage(route.languageCode) ?: invalidField("language")
-        val active = models.learning.active(owner).get()
-        fun exerciseId(learning: UUID) = UUID.nameUUIDFromBytes("exercise/$owner/$epoch/$learning".toByteArray())
-        val previous = active?.let { store.read(owner,exerciseId(it.id),epoch) }
-        if (previous != null) { show(previous); return@task }
+        val mode = ExerciseType.valueOf(route.mode)
+        val restored = saved.get<String>("exerciseId")?.let(::validId)?.let { store.read(owner,it,epoch) }
+        if (restored != null && restored.session.language == lang.code &&
+            restored.session.lessonId == route.lessonId &&
+            restored.questions.firstOrNull()?.mode?.substringBefore("/") == mode.name &&
+            restored.session.lessonId != "notebook") {
+            show(restored)
+            return@task
+        }
+        val unfinished = store.active(owner,epoch,lang.code,mode.name,route.lessonId)
+        if (unfinished != null) {
+            show(checkNotNull(store.read(owner,unfinished.id,epoch)))
+            return@task
+        }
         val prefs = models.paths.preferences(owner).first()
         val entries = models.paths.catalog()
         val plan = LearningPlanGenerator.generate(owner,prefs,entries,models.catalog.observe(owner).first().get(),
             models.clock.now(),java.time.ZoneOffset.UTC,0)
-        val fresh = models.learning.newWords(owner,lang).get().map { it.id }.toSet()
-        val selected = plan.path.lessons.find { it.id == route.lessonId }?.words?.mapNotNull { plan.records[it.id]?.id }?.toSet()
-        val seen = active?.let { models.learning.history(owner,it.id).get().map { row -> row.wordId }.toSet() }.orEmpty()
+        val selected = route.lessonId?.let { lesson ->
+            plan.path.lessons.find { it.id == lesson }?.words
+                ?.mapNotNull { plan.records[it.id]?.id }?.toSet().orEmpty()
+        }
         val limit = when (prefs.time?.minutes) { 5 -> 5; 10 -> 8; 15 -> 10; 20 -> 15; else -> 20 }
+        val fresh = models.learning.newWords(owner,lang).get().map { it.id }.toSet()
         val due = GetDueWordsUseCase(models.learning,models.clock)(owner,lang).get()
-            .filter { it.id !in seen && (selected == null || it.id in selected || it.id !in fresh) }
+            .filter { selected == null || it.id in selected }
             .sortedBy { it.id in fresh }.take(limit)
+            .ifEmpty {
+                // Other modes may have just reviewed every word. Early practice earns no new review.
+                models.words.observeWords(owner,lang,"").first()
+                    .filter { it.userId == owner && it.language == lang && it.meta.deletedAt == null &&
+                        (selected == null || it.id in selected) }.take(limit)
+            }
         if (due.isEmpty()) { change { ExerciseUiState(busy=false,empty=true) }; return@task }
-        val learning = active ?: StartLearningSessionUseCase(models.learning,models.clock,models.ids)(owner,lang).get()
-        val id = exerciseId(learning.id)
-        val mode = ExerciseType.valueOf(route.mode)
+        val now = models.clock.now()
+        val learning = LearningSession(models.ids.nextId(),owner,lang,now,null,RecordMeta(now,now))
+        val id = models.ids.nextId()
         val questions = List(limit) { index ->
             val word = due[index % due.size]
             val key = UUID.nameUUIDFromBytes("lexi/question/$id/$index".toByteArray())
@@ -64,9 +81,9 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
             ExerciseQuestionEntity(key,owner,id,index,word.id,mode.name,item.prompt,item.expected,
                 JSONArray(item.options).toString(),item.mask,"","open")
         }
-        store.create(ExerciseSessionEntity(id,owner,epoch,lang.code,VocabularyCatalog.VERSION,route.lessonId,
-            learning.id,models.clock.now().toEpochMilli(),null,"open"),questions)
-        show(checkNotNull(store.read(owner,id,epoch)))
+        val opened = store.open(ExerciseSessionEntity(id,owner,epoch,lang.code,VocabularyCatalog.VERSION,route.lessonId,
+            learning.id,now.toEpochMilli(),null,"open"),questions,learning,session::valid)
+        show(checkNotNull(store.read(owner,opened,epoch)))
     }
 
     private fun failed(error: AppError) = change { it.copy(busy=false,error=error) }
@@ -112,9 +129,9 @@ internal class ExerciseSessionViewModel(session: ScreenSession, private val mode
         if (rows.isEmpty()) return
         change { it.copy(busy=true) }
         task(::failed) {
-            store.create(s.session.copy(id=id,learningSessionId=null,startedAt=models.clock.now().toEpochMilli(),
-                endedAt=null,status="open"),rows)
-            show(checkNotNull(store.read(owner,id,epoch)))
+            val opened = store.open(s.session.copy(id=id,learningSessionId=null,startedAt=models.clock.now().toEpochMilli(),
+                endedAt=null,status="open"),rows,null,session::valid)
+            show(checkNotNull(store.read(owner,opened,epoch)))
         }
     }
 

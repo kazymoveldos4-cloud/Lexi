@@ -90,8 +90,8 @@ internal class MistakeNotebookViewModel(session: ScreenSession, private val mode
         task({ e -> change { it.copy(error=e,busy=false) } }) {
             val id = UUID.randomUUID()
             val easy = entries.filter { it.difficulty == Difficulty.Easy }.map { it.last.question }.toSet()
-            store.practice(owner,session.key.epoch.toString(),questions,id,models.clock.now().toEpochMilli(),easy)
-            change { it.copy(launch=Learning(language,id.toString(),"Notebook"),busy=false) }
+            val launchId = store.practice(owner,session.key.epoch.toString(),questions,id,models.clock.now().toEpochMilli(),easy)
+            change { it.copy(launch=Learning(language,launchId.toString(),"Notebook"),busy=false) }
         }
     }
     fun consumed() = change { it.copy(launch=null) }

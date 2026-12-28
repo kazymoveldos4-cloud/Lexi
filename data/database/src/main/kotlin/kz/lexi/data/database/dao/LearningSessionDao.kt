@@ -37,6 +37,14 @@ abstract class LearningSessionDao {
     )
     abstract suspend fun activeSessions(userId: UUID, language: Language?): List<LearningSessionEntity>
 
+    // The classic lesson flow must not adopt or finish an exercise's learning session.
+    @Query("""SELECT s.* FROM learning_sessions s WHERE s.user_id=:owner
+        AND s.deleted_at IS NULL AND s.ended_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM exercise_sessions e
+            WHERE e.user_id=s.user_id AND e.learning_session_id=s.id)
+        ORDER BY s.started_at DESC, s.id LIMIT 1""")
+    abstract suspend fun classic(owner: UUID): LearningSessionEntity?
+
     @Query(
         """
         SELECT * FROM learning_sessions WHERE user_id = :userId AND deleted_at IS NULL

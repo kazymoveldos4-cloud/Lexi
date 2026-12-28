@@ -105,7 +105,7 @@ class LocalStorage(
     }
 
     suspend fun active(owner: UUID) = guarded {
-        AppResult.Success(sessions.activeSessions(owner, null).firstOrNull()?.model())
+        AppResult.Success(sessions.classic(owner)?.model())
     }
 
     suspend fun completed(owner: UUID, language: Language?) = guarded {
@@ -118,7 +118,7 @@ class LocalStorage(
             session.endedAt != null || session.meta.deletedAt != null ||
                 session.meta.syncStatus != SyncStatus.PENDING -> AppResult.Failure(SyncError.REJECTED)
             else -> db.withTransaction {
-                val open = sessions.activeSessions(owner, null).firstOrNull()
+                val open = sessions.classic(owner)
                 when {
                     open == null -> {
                         sessions.insert(owner, session.entity())

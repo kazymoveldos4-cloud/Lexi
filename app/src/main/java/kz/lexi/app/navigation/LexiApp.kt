@@ -342,7 +342,7 @@ internal fun LexiHost(
                                 else WithPath(viewModel { PathViewModel(checkNotNull(account), models) }) { plan ->
                                     StudyMain(plan, { nav.open(source, PersonalPath) }, { nav.open(source, LessonDetails(it)) },
                                         { nav.open(source, Notebook) }) { mode ->
-                                        nav.open(source, Learning(plan.language.code, mode = mode.name))
+                                        nav.open(source, Learning(plan.language.code, mode = mode.name, exercise = true))
                                     }
                                 }
                             }
@@ -470,9 +470,9 @@ internal fun LexiHost(
                                     val exercise by produceState<Boolean?>(null,source,account?.key?.epoch) {
                                         value = when {
                                             models == null || account == null -> false
-                                            route.lessonId != null || route.mode != ExerciseType.Flashcards.name -> true
+                                            route.exercise || route.lessonId != null || route.mode != ExerciseType.Flashcards.name -> true
                                             else -> kz.lexi.data.database.ExerciseStore(models.database)
-                                                .active(account.key.owner,account.key.epoch.toString()) != null
+                                                .active(account.key.owner,account.key.epoch.toString(),language.code,route.mode,null) != null
                                         }
                                     }
                                     if (models == null) lesson(language, finish)

@@ -101,11 +101,6 @@ internal class PathViewModel(session: ScreenSession, private val models: ScreenM
         if (start && lesson?.words != entries) return
         change { it.copy(busy = true, error = null, added = null) }
         task({ e -> change { it.copy(error = e, busy = false) } }) {
-            val active = if (start) models.learning.active(owner).get() else null
-            if (active != null) {
-                change { it.copy(busy = false, launch = Learning(active.language.code)) }
-                return@task
-            }
             val now = models.clock.now()
             val count = models.catalog.add(owner, entries.map { it.word(owner, now) }).get()
             change { it.copy(added = count, busy = false,
