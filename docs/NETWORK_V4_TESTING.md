@@ -72,4 +72,4 @@ powershell -ExecutionPolicy Bypass -File .\supabase\tests\run_live.ps1
 
 SQL-тесты выполняет `supabase/tests/run_local.py` в одноразовом PostgreSQL, в CI он запускается при
 каждом push. На машине разработчика PostgreSQL нет, поэтому миграции 008 и 009 и их тесты
-локально не запускались. Перед применением нужен зелёный CI.
+локально не запускались. В CI они прошли на коммите `254a4f9`.
