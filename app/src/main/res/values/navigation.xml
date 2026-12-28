@@ -1,9 +1,4 @@
 <resources>
-    <string name="welcome_today">Бүгін бір сөз.</string>
-    <string name="welcome_tomorrow">Ертең жаңа мүмкіндік.</string>
-    <string name="welcome_build">0-кезең · Әзірлеу нұсқасы</string>
-    <string name="next_step">Жалғастыру</string>
-    <string name="choose_language">Үйренетін тілді таңдаңыз</string>
     <string name="english">Ағылшын тілі</string>
     <string name="spanish">Испан тілі</string>
     <string name="german">Неміс тілі</string>
@@ -27,4 +22,11 @@
     <string name="try_again">Қайталап көру</string>
     <string name="to_home">Басты бетке оралу</string>
     <string name="loading">Жүктелуде…</string>
+    <string name="home_tab">Басты</string>
+    <string name="library_tab">Кітапхана</string>
+    <string name="study_tab">Оқу</string>
+    <string name="study_deck">Сөз карточкалары</string>
+    <string name="study_hint">Сөзді еске түсіріп, жауабыңды тексер. Бағаңа қарай келесі қайталау уақыты белгіленеді.</string>
+    <string name="study_begin">Қайталауды бастау</string>
+    <string name="setup_logout">Аккаунттан шығасыз ба? Жауаптарыңыз сақталады.</string>
 </resources>

@@ -19,13 +19,13 @@ import kz.lexi.data.database.entity.*
 class SchemaTest : MemoryFixture() {
     @Test fun schemaAndDaos() = checkRoom {
         val sql = db.openHelper.writableDatabase
-        assertEquals(1, sql.version)
+        assertEquals(2, sql.version)
         val names = mutableSetOf<String>()
         sql.query("SELECT name FROM sqlite_master WHERE type='table'").use {
             while (it.moveToNext()) names.add(it.getString(0))
         }
         val expected = setOf("users", "user_profiles", "user_settings", "words",
-            "word_progress", "learning_sessions", "review_history")
+            "word_progress", "learning_sessions", "review_history", "exercise_sessions", "exercise_questions", "exercise_attempts")
         assertEquals(expected, names.filterNot {
             it.startsWith("sqlite_") || it.startsWith("room_") || it == "android_metadata"
         }.toSet())

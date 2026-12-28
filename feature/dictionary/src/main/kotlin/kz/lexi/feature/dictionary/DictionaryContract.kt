@@ -11,6 +11,9 @@ import kz.lexi.core.presentation.UiState
 
 data class DictionaryUiState(
     val savedWords: LoadState<List<Word>> = LoadState.Idle,
+    val summary: kz.lexi.core.model.VocabularyStats? = null,
+    val summaryError: AppError? = null,
+    val offline: Boolean = false,
     val languageFilter: Language? = null,
     val searchQuery: String = "",
     val progress: Map<UUID, WordProgress> = emptyMap(),

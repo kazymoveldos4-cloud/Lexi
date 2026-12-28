@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-281.5" android:translateY="-396.0">
+        <path android:pathData="M289.5 433.4C285.234 422.733 287.9 415.533 297.5 411.8C298.034 401.133 303.9 398.467 315.1 403.8C325.767 400.067 332.167 403.8 334.3 415C341.234 419.267 342.567 427.267 338.3 439C337.234 449.133 328.967 454.2 313.5 454.2C298.034 454.2 290.034 447.267 289.5 433.4Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="301.897" android:centerY="410.685" android:gradientRadius="53.2073" android:startColor="#FF9C63" android:endColor="#E64C12" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M306.3 435C308.73 435 310.7 431.777 310.7 427.8C310.7 423.824 308.73 420.6 306.3 420.6C303.87 420.6 301.9 423.824 301.9 427.8C301.9 431.777 303.87 435 306.3 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M320.701 435C323.131 435 325.101 431.777 325.101 427.8C325.101 423.824 323.131 420.6 320.701 420.6C318.271 420.6 316.301 423.824 316.301 427.8C316.301 431.777 318.271 435 320.701 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M305.1 427.8C305.851 427.8 306.46 426.725 306.46 425.4C306.46 424.075 305.851 423 305.1 423C304.349 423 303.74 424.075 303.74 425.4C303.74 426.725 304.349 427.8 305.1 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M319.501 427.8C320.252 427.8 320.861 426.725 320.861 425.4C320.861 424.075 320.252 423 319.501 423C318.75 423 318.141 424.075 318.141 425.4C318.141 426.725 318.75 427.8 319.501 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M307.1 439C311.366 443.267 315.633 443.267 319.9 439" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

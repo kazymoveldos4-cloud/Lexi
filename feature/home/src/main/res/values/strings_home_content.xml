@@ -1,0 +1,20 @@
+<resources>
+    <string name="v4_home_content_brand">"lexi."</string>
+    <string name="v4_home_content_picker">"Серік · %1$s  ›"</string>
+    <string name="v4_home_content_hello">"Сәлем, %1$s!"</string>
+    <string name="v4_home_content_prompt">"Бүгін жаңа сөз үйренеміз бе?"</string>
+    <string name="v4_home_content_offline">"Офлайн режим"</string>
+    <string name="v4_home_content_goal">"Күндік мақсат"</string>
+    <string name="v4_home_content_remaining">"%1$s жауап қалды"</string>
+    <string name="v4_home_content_completed">"Мақсат орындалды!"</string>
+    <string name="v4_home_content_due">"%1$s сөз"</string>
+    <string name="v4_home_content_empty">"Қазір қайталайтын сөз жоқ"</string>
+    <string name="v4_home_content_ready">"Қайталауға дайын"</string>
+    <string name="v4_home_content_fresh">"Жаңа сөздер: %1$s"</string>
+    <string name="v4_home_content_achievements">"Жетістіктер"</string>
+    <string name="v4_home_content_streak">"%1$s XP · %2$s күн қатарынан"</string>
+    <string name="v4_home_content_today">"Бүгін %1$s XP"</string>
+    <string name="v4_home_content_start">"Оқуды бастау  →"</string>
+    <string name="v4_home_content_resume">"Сабақты жалғастыру  →"</string>
+    <string name="v4_home_content_search">"Сөз іздеу"</string>
+</resources>

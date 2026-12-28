@@ -22,7 +22,8 @@ class DictionaryRemoteSource(
         val entries = when (val details = english.lookup(text)) {
             is AppResult.Failure -> listOf(base)
             is AppResult.Success -> details.value.map {
-                base.copy(definition = it.definition, transcription = it.transcription, audioUrl = it.audio)
+                base.copy(definition = it.definition, transcription = it.transcription, audioUrl = it.audio,
+                    partOfSpeech = it.partOfSpeech, example = it.example)
             }.distinct()
         }
         return AppResult.Success(entries)

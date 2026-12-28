@@ -1,6 +1,7 @@
 package kz.lexi.app.navigation
 
 import java.time.*
+import kz.lexi.feature.onboarding.*
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -13,7 +14,7 @@ import kz.lexi.feature.home.*
 import kz.lexi.feature.statistics.*
 import kz.lexi.feature.profile.*
 
-private fun ticks(clock: ClockProvider) = flow {
+internal fun ticks(clock: ClockProvider) = flow {
     while (currentCoroutineContext().isActive) {
         val now = clock.now()
         emit(now)
@@ -37,7 +38,12 @@ internal class HomeViewModel(
                     combine(ObserveDailyStatsUseCase(stats)(owner, now.atZone(zone).toLocalDate(), zone),
                         stats.vocabulary(owner, now), ObserveTotalXpUseCase(stats)(owner)) { day, words, xp ->
                         val active = learning.active(owner).get()
-                        HomeUiState(loading = false, totalXp = xp, newWords = words.total - words.reviewed,
+                        val available = when {
+                            active != null -> listOf(active.language)
+                            words.due == 0L -> emptyList()
+                            else -> Language.studyLanguages.filter { stats.vocabulary(owner, now, it).first().due > 0 }
+                        }
+                        HomeUiState(available = available, loading = false, totalXp = xp, newWords = words.total - words.reviewed,
                             activeLanguage = active?.language, canLearn = active != null || words.due > 0,
                             dailyStats = day, dailyGoal = prefs.dailyReviewGoal, dueWordsCount = words.due.toInt())
                     }
@@ -55,10 +61,15 @@ internal class StatisticsViewModel(
     private val settings: SettingsRepository, private val clock: ClockProvider,
 ) : AccountViewModel<StatisticsUiState>(session, StatisticsUiState()) {
     private var job: Job? = null
+    private var span = 7
     private var range: ClosedRange<LocalDate>? = null
     init { onAction(StatisticsUiAction.Refresh) }
 
     fun onAction(action: StatisticsUiAction) {
+        if (action is StatisticsUiAction.Period && action.days in listOf(1, 7, 30)) {
+            span = action.days
+            range = null
+        }
         if (action is StatisticsUiAction.SelectRange) range = action.range
         val filter = if (action is StatisticsUiAction.Filter) action.language else state.value.language
         job?.cancel()
@@ -70,13 +81,18 @@ internal class StatisticsViewModel(
                     val today = now.atZone(zone).toLocalDate()
                     combine(stats.vocabulary(owner, now, filter), ObserveTotalXpUseCase(stats)(owner),
                         ObserveDailyStatsUseCase(stats)(owner, today, zone)) { counts, xp, day ->
-                        val days = range?.let { stats.period(owner, it.start, it.endInclusive, zone) }
-                            ?: stats.week(owner, today, zone)
-                        val rows = days.get()
+                        val start = today.minusDays(span * 3L - 1)
+                        val history = stats.period(owner, start, today, zone).get()
+                        val periods = (2 downTo 0).map { offset ->
+                            val end = today.minusDays(offset.toLong() * span)
+                            history.filter { it.day in end.minusDays(span - 1L)..end }.sumOf { it.earnedXp }
+                        }
+                        val rows = range?.let { stats.period(owner, it.start, it.endInclusive, zone).get() }
+                            ?: history.takeLast(span)
                         val completed = learning.completed(owner, filter).get()
                         StatisticsUiState(vocabulary = counts, language = filter, goal = prefs.dailyReviewGoal,
                             sessions = completed, totalXp = xp, streak = day.streakDays, today = day,
-                            dateRange = range ?: (today.minusDays(6)..today),
+                            periodDays = span, periods = periods, dateRange = range ?: (today.minusDays(span - 1L)..today),
                             dailyStats = if (rows.isEmpty()) LoadState.Empty else LoadState.Success(rows))
                     }
                 }.buffer(0).collect { data -> change { data } }
@@ -85,7 +101,8 @@ internal class StatisticsViewModel(
 }
 
 internal class ProfileViewModel(
-    session: ScreenSession, private val users: UserRepository, private val logout: (UUID) -> Unit,
+    session: ScreenSession, private val users: UserRepository,
+    private val models: ScreenModels? = null, private val logout: (UUID) -> Unit,
 ) : AccountViewModel<ProfileUiState>(session, ProfileUiState()) {
     private var job: Job? = null
     init { refresh() }
@@ -94,9 +111,25 @@ internal class ProfileViewModel(
         change { ProfileUiState() }
         job = task({ e -> change { it.copy(loading = false, error = e) } }) {
             val user = users.activeUser().get()
-            users.observeProfile(owner).collect { row ->
-                val profile = row.get()
-                change { it.copy(user = user, profile = profile, loading = false) }
+            coroutineScope {
+                models?.let { data ->
+                    launch {
+                        combine(data.settings.observe(owner), ticks(data.clock)) { prefs, now -> prefs to now }
+                            .collectLatest { (prefs, now) ->
+                                val day = now.atZone(prefs.zoneId).toLocalDate()
+                                combine(data.statistics.totalXp(owner), data.statistics.daily(owner, day, prefs.zoneId),
+                                    data.statistics.vocabulary(owner, now)) { xp, daily, words -> Triple(xp, daily, words) }
+                                    .collect { (xp, daily, words) ->
+                                        change { it.copy(totalXp = xp, streak = daily.streakDays, wordCount = words.total) }
+                                    }
+                            }
+                    }
+                }
+                users.observeProfile(owner).collect { row ->
+                    val profile = row.get()
+                    if (user.id != owner || profile.userId != owner) throw ActionFailure(AuthenticationError.FORBIDDEN)
+                    change { it.copy(user = user, profile = profile, loading = false) }
+                }
             }
         }
     }
@@ -109,8 +142,10 @@ internal class ProfileViewModel(
             is ProfileUiAction.Rename -> {
                 change { it.copy(saving = true, error = null) }
                 task({ e -> change { it.copy(saving = false, error = e) } }) {
-                    users.updateProfile(owner, action.name).get()
-                    change { it.copy(saving = false) }
+                    val name = action.name.trim()
+                    if (name.isEmpty() || name.codePointCount(0, name.length) > 80) invalidField("displayName")
+                    users.updateProfile(owner, name).get()
+                    change { it.copy(saving = false, savedVersion = it.savedVersion + 1) }
                 }
             }
             else -> Unit
@@ -132,12 +167,27 @@ internal class SettingsViewModel(
             }
         }
     }
+    fun saveLearning(store: PlanStore, preferences: LearningPreferences, goal: Int) {
+        val before = state.value.settings ?: return
+        if (state.value.saving || !session.valid()) return
+        change { it.copy(saving=true,error=null) }
+        task({ error -> change { it.copy(saving=false,error=error) } }) {
+            if (!preferences.valid || goal <= 0) invalidField("learning")
+            if (before.dailyReviewGoal != goal) UpdateDailyGoalUseCase(settings)(owner,goal).get()
+            if (!store.save(OnboardingDraft(OnboardingStep.Plan,preferences),true)) {
+                throw ActionFailure(StorageError.WRITE)
+            }
+            change { it.copy(saving=false,savedVersion=it.savedVersion+1) }
+        }
+    }
+
     fun onAction(action: ProfileUiAction) {
-        if (state.value.saving) return
+        if (!session.valid() || state.value.saving) return
         if (action == ProfileUiAction.Retry) return refresh()
         change { it.copy(saving = true, error = null) }
         task({ e -> change { it.copy(saving = false, error = e) } }) {
             when (action) {
+                is ProfileUiAction.Study -> settings.updateStudyLanguage(owner, action.language)
                 is ProfileUiAction.UpdateGoal -> UpdateDailyGoalUseCase(settings)(owner, action.reviews)
                 is ProfileUiAction.UpdateReminder -> UpdateReminderUseCase(settings)(owner, action.time)
                 is ProfileUiAction.ChangeTranslation -> settings.updateTranslationLanguage(owner, action.language)
@@ -147,7 +197,7 @@ internal class SettingsViewModel(
                 }
                 else -> invalidField("settings")
             }.get()
-            change { it.copy(saving = false) }
+            change { it.copy(saving = false, savedVersion = it.savedVersion + 1) }
         }
     }
 }

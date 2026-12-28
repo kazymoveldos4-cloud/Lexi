@@ -117,6 +117,21 @@ class DatabaseTransactions(internal val db: LexiDatabase) {
         if (db.userSettingsDao().getSettings(owner) == null) db.userSettingsDao().insert(owner, settings)
     }
 
+    // Unlike an explicit user edit, catalog import never changes an existing row, even a tombstone.
+    suspend fun importCatalog(owner: UUID, rows: List<WordEntity>): AppResult<Int> = atomic {
+        if (db.userDao().getUser(owner) == null) reject(NoResult)
+        val dao = db.wordDao()
+        var count = 0
+        for (row in rows) {
+            ownerMatches(row.userId == owner)
+            if (dao.catalogMatch(owner, row.id, row.language, row.translationLanguage, row.normalizedText)) continue
+            dao.insert(owner, row)
+            db.wordProgressDao().insert(owner, WordProgressEntity(owner, row.id, 0, 0, 0, null, meta = row.meta))
+            count++
+        }
+        count
+    }
+
     suspend fun saveWord(owner: UUID, row: WordEntity, at: java.time.Instant = row.meta.updatedAt): AppResult<WordSave> {
         val words = db.wordDao()
         return atomic(onConstraint = {

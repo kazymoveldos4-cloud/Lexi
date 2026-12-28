@@ -1,0 +1,6 @@
+<resources>
+    <string name="v4_auth_view_model_confirm">"Электрондық поштаңызды растаңыз."</string>
+    <string name="v4_auth_view_model_verification">"Хат келсе, растау кодын енгізіңіз."</string>
+    <string name="v4_auth_view_model_recovery">"Хат келсе, кодты және жаңа құпиясөзді енгізіңіз."</string>
+    <string name="v4_auth_view_model_changed">"Құпиясөз өзгертілді. Қайта кіріңіз."</string>
+</resources>

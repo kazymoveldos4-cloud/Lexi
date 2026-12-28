@@ -25,9 +25,11 @@ private fun newWord(
 }
 
 internal class SearchViewModel(
-    session: ScreenSession, dictionary: DictionaryRepository, words: WordRepository,
+    session: ScreenSession, dictionary: DictionaryRepository, private val words: WordRepository,
     private val clock: ClockProvider, private val ids: IdGenerator,
-) : AccountViewModel<SearchUiState>(session, SearchUiState(selectedLanguage = Language.ENGLISH)) {
+    study: Language = Language.ENGLISH,
+) : AccountViewModel<SearchUiState>(session, SearchUiState(selectedLanguage = study)) {
+    private var debounce: Job? = null
     private val lookup = SearchDictionaryUseCase(dictionary)
     private val save = SaveWordUseCase(words, clock)
     private data class Key(val owner: UUID, val epoch: UUID, val query: String, val language: Language)
@@ -39,6 +41,16 @@ internal class SearchViewModel(
         work.launch { request.state.collect { result -> change { it.copy(results = result) } } }
     }
 
+    fun isSaved(entry: DictionaryEntry?): Flow<Boolean> {
+        if (entry == null) return flowOf(false)
+        return words.observeWords(owner, entry.language, entry.text).map { rows ->
+            session.valid() && rows.any { it.userId == owner && it.language == entry.language &&
+                it.meta.deletedAt == null && it.text.equals(entry.text, true) }
+        }.catch { emit(false) }
+    }
+
+    fun clearOutcome() = change { it.copy(saved = null, saveError = null) }
+
     fun onAction(action: SearchUiAction) {
         val old = state.value
         if (!session.valid() || old.saving) return
@@ -48,12 +60,18 @@ internal class SearchViewModel(
                 val language = (action as? SearchUiAction.SelectLanguage)?.language ?: old.selectedLanguage
                 if (language !in Language.studyLanguages) return
                 if (text.trim() != old.query.trim() || language != old.selectedLanguage) {
+                    debounce?.cancel()
                     request.clear()
+                    if (text.isNotBlank()) debounce = work.launch {
+                        delay(550)
+                        onAction(SearchUiAction.Submit)
+                    }
                     change { SearchUiState(text, language) }
                 } else change { it.copy(query = text) }
             }
             SearchUiAction.Submit, SearchUiAction.Retry -> {
-                if (old.results is LoadState.Loading) return
+                debounce?.cancel()
+                if (old.query.isBlank() || old.results is LoadState.Loading) return
                 val language = old.selectedLanguage ?: return
                 request.request(Key(owner, session.key.epoch, old.query.trim(), language), action == SearchUiAction.Retry)
             }
@@ -73,12 +91,43 @@ internal class SearchViewModel(
 
 internal class DictionaryViewModel(
     session: ScreenSession, words: WordRepository, private val clock: ClockProvider, private val ids: IdGenerator,
+    private val stats: StatisticsRepository, private val learning: LearningRepository,
 ) : AccountViewModel<DictionaryUiState>(session, DictionaryUiState()) {
     private val observe = ObserveWordsUseCase(words)
     private val save = SaveWordUseCase(words, clock)
     private val delete = DeleteWordUseCase(words, clock)
     private var subscription: Job? = null
-    init { reload() }
+    private var totals: Job? = null
+    init {
+        reload()
+        summary()
+        work.launch {
+            session.source.collect { account ->
+                change { it.copy(offline = (account as? AuthState.Confirmed)?.offline == true) }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun summary() {
+        totals?.cancel()
+        totals = task({ error -> change { it.copy(summaryError = error) } }) {
+            ticks(clock).flatMapLatest { stats.vocabulary(owner, it) }.collect { counts ->
+                change { it.copy(summary = counts, summaryError = null) }
+            }
+        }
+    }
+
+    // Read only visible rows. Leaving the list cancels the caller's LaunchedEffect.
+    suspend fun mastery(id: UUID): Int? {
+        if (!session.valid()) return null
+        val result = learning.progress(owner, id)
+        return (result as? AppResult.Success)?.value?.takeIf {
+            session.valid() && it.userId == owner && it.wordId == id
+        }?.masteryPercent
+    }
+
+    fun clearOutcome() = change { it.copy(saved = null, deleteError = null) }
 
     private fun reload() {
         subscription?.cancel()
@@ -98,7 +147,7 @@ internal class DictionaryViewModel(
         when (action) {
             is DictionaryUiAction.Search -> { change { it.copy(searchQuery = action.query) }; reload() }
             is DictionaryUiAction.Filter -> { change { it.copy(languageFilter = action.language) }; reload() }
-            DictionaryUiAction.Retry -> reload()
+            DictionaryUiAction.Retry -> { reload(); summary() }
             DictionaryUiAction.Cancel -> change { it.copy(confirm = null) }
             is DictionaryUiAction.DeleteWord -> change { it.copy(confirm = action.wordId) }
             is DictionaryUiAction.Add, DictionaryUiAction.Confirm -> {

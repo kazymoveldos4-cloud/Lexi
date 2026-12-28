@@ -22,20 +22,30 @@ class NetworkRuntimeTest {
         @GET suspend fun load(@Url url: String): Response<List<String>>
     }
 
-    @Test fun launchRespectsExistingOnboarding() {
+    @Test fun signedOutLaunchOpensWelcome() {
+        ui.waitUntil(15_000) { ui.onAllNodesWithText("Бастау").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Кіру").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Бастау").assertExists()
+        ui.onNodeWithText("English").assertDoesNotExist()
+    }
+
+    @Test fun signupStepAndEmailSurviveRecreation() {
         val app = ui.activity.application
-        val onboarded = java.io.File(app.filesDir, "datastore/lexi_startup.preferences_pb").exists()
-        val hasSession = java.io.File(app.noBackupFilesDir, "lexi-session-v1").exists()
-        if (onboarded || hasSession) {
-            val expected = app.getString(if (hasSession) R.string.home else R.string.sign_in)
-            ui.waitUntil(30_000) { ui.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty() }
-            ui.onAllNodesWithText(expected).onFirst().assertIsDisplayed()
-            return
+        // Only type into the dedicated test installation.
+        org.junit.Assume.assumeTrue(app.packageName.endsWith(".instrumentation"))
+        fun has(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        fun tap(text: String) {
+            ui.onNodeWithText(text).performScrollTo().performClick()
+            ui.waitForIdle()
         }
-        val next = ui.activity.getString(R.string.next_step)
-        ui.waitUntil(10_000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText(next).assertIsDisplayed().performClick()
-        ui.onNodeWithText(ui.activity.getString(R.string.english)).performScrollTo().assertIsDisplayed()
+        ui.waitUntil(15_000) { has("Бастау") }
+        tap("Бастау")
+        val address = "recreate@example.invalid"
+        ui.onNodeWithContentDescription("Электрондық пошта").performTextInput(address)
+        ui.activityRule.scenario.recreate()
+        ui.waitUntil(15_000) { has("Құпиясөзді растау") }
+        ui.onNodeWithContentDescription("Электрондық пошта").assertTextContains(address)
+        ui.onNodeWithText("Құпиясөзді растау").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun publicGraphRejectsOriginChangeBeforeTransport() {

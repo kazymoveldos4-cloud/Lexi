@@ -3,23 +3,22 @@ package kz.lexi.app.navigation
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kz.lexi.app.R
 import kz.lexi.core.model.Language
-import kz.lexi.feature.onboarding.OnboardingUiAction
+import kz.lexi.feature.onboarding.*
 import kz.lexi.feature.onboarding.OnboardingViewModel
 
 internal val labels = mapOf(
@@ -50,35 +49,26 @@ internal fun Action(@StringRes label: Int, click: () -> Unit) {
 }
 
 @Composable
-internal fun OnboardingRoute(onComplete: (Language) -> Unit) {
-    val vm: OnboardingViewModel = viewModel()
+internal fun OnboardingRoute(
+    repository: OnboardingRepository?, back: () -> Unit, editing: Boolean = false, onComplete: (Language) -> Unit,
+) {
+    val vm: OnboardingViewModel = viewModel { OnboardingViewModel(createSavedStateHandle(), repository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val exit by rememberUpdatedState(back)
+    val done by rememberUpdatedState(onComplete)
     val owner = LocalLifecycleOwner.current
-    val complete by rememberUpdatedState(onComplete)
-    LaunchedEffect(owner, state.completed) {
-        if (state.completed) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            state.selectedLanguage?.let(complete)
-        }
-    }
-    Page(R.string.choose_language) {
-        Language.studyLanguages.forEach { language ->
-            val selected = state.selectedLanguage == language
-            Row(
-                Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
-                    vm.onAction(OnboardingUiAction.Select(language.code))
-                }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected, onClick = null)
-                Spacer(Modifier.width(12.dp))
-                Text(stringResource(labels.getValue(language)))
+    LaunchedEffect(owner, vm) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            vm.effects.collect {
+                when (it) {
+                    OnboardingEffect.Exit -> exit()
+                    is OnboardingEffect.Submitted -> done(it.language)
+                }
             }
         }
-        Button(
-            enabled = state.selectedLanguage != null && !state.completed,
-            onClick = { vm.onAction(OnboardingUiAction.Continue) },
-        ) { Text(stringResource(R.string.next_step)) }
     }
+    androidx.activity.compose.BackHandler { vm.onAction(OnboardingUiAction.Back) }
+    PersonalizedOnboarding(state, editing, vm::onAction, if (editing) null else back)
 }
 
 @Composable

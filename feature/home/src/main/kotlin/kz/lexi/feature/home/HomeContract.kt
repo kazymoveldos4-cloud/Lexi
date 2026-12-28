@@ -13,6 +13,7 @@ data class HomeUiState(
     val offline: Boolean = false,
     val newWords: Long = 0,
     val activeLanguage: kz.lexi.core.model.Language? = null,
+    val available: List<kz.lexi.core.model.Language> = emptyList(),
     val canLearn: Boolean = false,
     val profile: UserProfile? = null,
     val dailyStats: DailyStats? = null,

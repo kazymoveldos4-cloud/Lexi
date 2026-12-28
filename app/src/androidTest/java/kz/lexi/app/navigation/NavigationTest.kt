@@ -1,6 +1,6 @@
 package kz.lexi.app.navigation
 
-import androidx.compose.material3.MaterialTheme
+import kz.lexi.core.designsystem.LexiTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,30 +20,50 @@ class NavigationTest {
     }
 
     @Test fun onboardingAndAuthNeverExposeHome() {
-        var root by mutableStateOf<Root>(Root.Startup)
+        var root by mutableStateOf<Root>(Root.Auth)
         val form = androidx.compose.runtime.mutableStateOf(kz.lexi.feature.auth.AuthUiState())
         ui.setContent {
-            MaterialTheme {
-                LexiHost(root, { root = Root.Auth }, form = form.value, send = {
+            LexiTheme {
+                LexiHost(root, form = form.value, send = {
                     if (it is kz.lexi.feature.auth.AuthUiAction.Open) form.value = form.value.copy(step = it.step)
                 })
             }
         }
-        text(R.string.next_step).performClick()
-        ui.waitForIdle()
-        tap(R.string.english)
-        tap(R.string.next_step)
-        tap(R.string.sign_up)
-        text(R.string.sign_up).assertIsDisplayed()
+        ui.onNodeWithText("Бастау").assertExists()
         tap(R.string.sign_in)
-        text(R.string.sign_in).assertIsDisplayed()
+        ui.waitForIdle()
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
+        ui.onNodeWithText("Қош келдің!").assertExists()
+        tap(R.string.sign_up)
+        ui.onNodeWithText("Құпиясөзді растау").performScrollTo().assertIsDisplayed()
+        tap(R.string.sign_in)
+        text(R.string.sign_in).performScrollTo().assertIsDisplayed()
         text(R.string.home).assertDoesNotExist()
+    }
+
+    @Test fun exitOrExpiryRemovesUnfinishedSetup() {
+        val session = AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID())
+        var root by mutableStateOf<Root>(Root.Setup(session))
+        ui.setContent { LexiHost(root, logout = { root = Root.Auth }) }
+        ui.onNodeWithText("Ағылшын тілі").performScrollTo().performClick()
+        ui.onNodeWithText("Жалғастыру").performScrollTo().performClick()
+        ui.onNodeWithText("Деңгейімді білмеймін").assertExists()
+        text(R.string.logout).performClick()
+        ui.onAllNodesWithText(context.getString(R.string.logout)).onLast().performClick()
+        ui.waitForIdle()
+        text(R.string.sign_in).assertExists()
+        ui.onNodeWithText("Деңгейімді білмеймін").assertDoesNotExist()
+        ui.runOnIdle { root = Root.Setup(session.copy(owner = UUID.randomUUID())) }
+        ui.onNodeWithText("Ағылшын тілі").assertIsNotSelected()
+        ui.runOnIdle { root = rootFor(true, AuthState.LoggedOut) }
+        text(R.string.sign_in).assertExists()
+        ui.onNodeWithText("Ағылшын тілі").assertDoesNotExist()
     }
 
     @Test fun accountChangeAndLogoutDiscardProtectedScreens() {
         fun scope() = Root.Main(AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()))
         var root by mutableStateOf<Root>(scope())
-        ui.setContent { MaterialTheme { LexiHost(root, {}) } }
+        ui.setContent { LexiTheme { LexiHost(root) } }
         text(R.string.profile).performClick()
         ui.waitForIdle()
         tap(R.string.settings)
@@ -59,17 +79,17 @@ class NavigationTest {
     @Test fun completedLessonReturnsHomeWithoutActiveSession() {
         val root = Root.Main(AuthState.Confirmed(UUID.randomUUID(), UUID.randomUUID()))
         ui.setContent {
-            MaterialTheme {
-                LexiHost(root, {}, lesson = { _, finish ->
+            LexiTheme {
+                LexiHost(root, lesson = { _, finish ->
                     Page(R.string.learning) {
-                        Action(R.string.next_step) { finish(UUID.randomUUID()) }
+                        Action(kz.lexi.feature.onboarding.R.string.proceed) { finish(UUID.randomUUID()) }
                     }
                 })
             }
         }
         tap(R.string.english)
         text(R.string.profile).assertDoesNotExist()
-        tap(R.string.next_step)
+        tap(kz.lexi.feature.onboarding.R.string.proceed)
         text(R.string.result).assertIsDisplayed()
         tap(R.string.to_home)
         text(R.string.search).assertExists()

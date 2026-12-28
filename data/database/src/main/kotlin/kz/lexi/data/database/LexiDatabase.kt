@@ -1,5 +1,8 @@
 package kz.lexi.data.database
 
+import kz.lexi.data.database.entity.ExerciseSessionEntity
+import kz.lexi.data.database.entity.ExerciseQuestionEntity
+import kz.lexi.data.database.entity.ExerciseAttemptEntity
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -23,6 +26,9 @@ import kz.lexi.data.database.entity.WordProgressEntity
 
 @Database(
     entities = [
+        ExerciseSessionEntity::class,
+        ExerciseQuestionEntity::class,
+        ExerciseAttemptEntity::class,
         UserEntity::class,
         UserProfileEntity::class,
         UserSettingsEntity::class,
@@ -36,6 +42,7 @@ import kz.lexi.data.database.entity.WordProgressEntity
 )
 @TypeConverters(StorageConverters::class)
 abstract class LexiDatabase : RoomDatabase() {
+    internal abstract fun exerciseDao(): kz.lexi.data.database.dao.ExerciseDao
     abstract fun userDao(): UserDao
     abstract fun userProfileDao(): UserProfileDao
     abstract fun userSettingsDao(): UserSettingsDao

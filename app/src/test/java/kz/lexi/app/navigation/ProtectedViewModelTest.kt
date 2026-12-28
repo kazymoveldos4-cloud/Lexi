@@ -26,6 +26,10 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     val meta = RecordMeta(now, now)
     val card = Word(UUID.randomUUID(), owner, en, "water", "су", meta)
     val cards = MutableStateFlow(listOf(card))
+    val study = MutableStateFlow<Language?>(null)
+    override fun studyLanguage(userId: UUID) = study
+    override suspend fun updateStudyLanguage(userId: UUID, language: Language) =
+        AppResult.Success(study.update { language })
     val prefs = MutableStateFlow(UserSettings(owner, ZoneId.of("UTC"), 5, null, meta))
     val person = MutableStateFlow(UserProfile(owner, "Аян", meta))
     val xp = MutableStateFlow(0L)
@@ -45,6 +49,8 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
             it.await()
         }
     }
+    var profileError: AppError? = null
+    var writeError: AppError? = null
     var duplicate = false
     val entry = DictionaryEntry("water", en, Language.KAZAKH, "су", null, null, null)
 
@@ -54,7 +60,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
             try { awaitCancellation() } finally { cancelled = true }
         }
         if (query == "none") return AppResult.Success(emptyList())
-        return failure?.let { AppResult.Failure(it) } ?: AppResult.Success(listOf(entry.copy(text = query)))
+        return failure?.let { AppResult.Failure(it) } ?: AppResult.Success(listOf(entry.copy(text = query, language = language, target = target)))
     }
 
     override fun observeWords(userId: UUID, language: Language?, query: String) =
@@ -63,6 +69,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
         cards.value.find { it.id == wordId }?.let { AppResult.Success(it) } ?: AppResult.Failure(NoResult)
     override suspend fun save(userId: UUID, word: Word): AppResult<SaveOutcome> {
         pause("word")
+        writeError?.let { return AppResult.Failure(it) }
         if (duplicate) return AppResult.Success(SaveOutcome.DUPLICATE)
         val update = cards.value.any { it.id == word.id }
         cards.value = cards.value.filterNot { it.id == word.id } + word
@@ -77,7 +84,7 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
     override suspend fun active(userId: UUID) = AppResult.Success(lesson?.takeIf { it.endedAt == null })
     override suspend fun completed(userId: UUID, language: Language?) =
         AppResult.Success(listOfNotNull(lesson?.takeIf { it.endedAt != null }))
-    override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress)
+    override suspend fun progress(userId: UUID, wordId: UUID) = AppResult.Success(progress?.takeIf { it.wordId == wordId })
     override suspend fun start(session: LearningSession) = AppResult.Success(session.also { lesson = it })
     override suspend fun session(userId: UUID, sessionId: UUID) = AppResult.Success(checkNotNull(lesson))
     override suspend fun finish(userId: UUID, sessionId: UUID, at: Instant): AppResult<LearningSession> {
@@ -111,10 +118,11 @@ private class TestStore(val owner: UUID, val now: Instant) : WordRepository, Dic
         AppResult.Success((0L..6L).map { daily(userId, from.plusDays(it), zone).first() })
 
     override suspend fun activeUser() = AppResult.Success(User(owner, meta))
-    override fun observeProfile(userId: UUID) = person.map { AppResult.Success(it) }
+    override fun observeProfile(userId: UUID) = person.map { value -> profileError?.let { AppResult.Failure(it) } ?: AppResult.Success(value) }
     override suspend fun profile(userId: UUID) = AppResult.Success(person.value)
     override suspend fun updateProfile(userId: UUID, displayName: String): AppResult<UserProfile> {
         pause("profile")
+        writeError?.let { return AppResult.Failure(it) }
         return AppResult.Success(person.value.copy(displayName = displayName).also { person.value = it })
     }
     override fun observe(userId: UUID) = prefs
@@ -163,6 +171,14 @@ class ProtectedViewModelTest {
         flush()
     }
 
+    @Test fun restoredStudyLanguageSeedsSearchWithoutChangingTranslationLanguage() {
+        val restored = checkNotNull(studyLanguage("ko"))
+        val vm = SearchViewModel(session, db, db, clock, IdGenerator.RANDOM, restored)
+        flush()
+        assertEquals(Language.KOREAN, vm.state.value.selectedLanguage)
+        assertEquals(Language.KAZAKH, db.prefs.value.translationLanguage)
+    }
+
     @Test fun explicitSearchCancelsOldAndSuppressesDuplicates() {
         val vm = search()
         assertEquals(LoadState.Idle, vm.state.value.results)
@@ -181,6 +197,79 @@ class ProtectedViewModelTest {
         vm.onAction(SearchUiAction.SaveWord(db.entry, "жаңа"))
         flush()
         assertEquals(SaveOutcome.DUPLICATE, vm.state.value.saved)
+    }
+
+    @Test fun debouncedSearchUsesEveryStudyLanguageAndClearsStaleResults() {
+        val vm = search()
+        vm.query("   ")
+        tick(700)
+        assertEquals(0, db.calls)
+        for (language in Language.studyLanguages) {
+            vm.onAction(SearchUiAction.SelectLanguage(language))
+            vm.onAction(SearchUiAction.QueryChanged("word"))
+            vm.onAction(SearchUiAction.QueryChanged("word-" + language.code))
+            assertEquals(LoadState.Idle, vm.state.value.results)
+            tick(549)
+            assertEquals(LoadState.Idle, vm.state.value.results)
+            tick(1)
+            val hit = (vm.state.value.results as LoadState.Success).data.single()
+            assertEquals(language, hit.language)
+            assertEquals(Language.KAZAKH, hit.target)
+        }
+        assertEquals(6, db.calls)
+        vm.onAction(SearchUiAction.QueryChanged(""))
+        assertEquals(LoadState.Idle, vm.state.value.results)
+    }
+
+    @Test fun noAutomaticRetriesOnProviderErrors() {
+        val vm = search()
+        for (error in listOf(NetworkError.Offline, NetworkError.Timeout, NetworkError.RateLimited,
+            NetworkError.NotFound, NetworkError.Server(503))) {
+            db.failure = error
+            vm.query("query" + db.calls)
+            tick(2000)
+            assertEquals(error, (vm.state.value.results as LoadState.Error).error)
+        }
+        assertEquals(5, db.calls)
+    }
+
+    @Test fun saveUsesExistingResultAndRejectsConcurrentClick() {
+        val vm = search()
+        vm.query("water")
+        db.failure = NetworkError.Offline
+        val gate = CompletableDeferred<Unit>()
+        db.gate = gate
+        val save = SearchUiAction.SaveWord(db.entry, "су")
+        vm.onAction(save)
+        vm.onAction(save)
+        flush()
+        assertTrue(vm.state.value.saving)
+        gate.complete(Unit)
+        flush()
+        assertEquals(2, db.cards.value.size)
+        assertEquals(1, db.calls)
+        assertEquals(SaveOutcome.INSERTED, vm.state.value.saved)
+        db.writeError = StorageError.FULL
+        vm.onAction(save)
+        flush()
+        assertEquals(StorageError.FULL, vm.state.value.saveError)
+        assertFalse(vm.state.value.saving)
+    }
+
+    @Test fun realGoalAndEmptyQueueRefreshAfterProfileFailure() {
+        db.profileError = StorageError.READ
+        val vm = HomeViewModel(session, db, db, db, db, clock)
+        flush()
+        assertEquals(StorageError.READ, vm.state.value.error)
+        db.profileError = null
+        db.cards.value = emptyList()
+        db.xp.value = 10L
+        vm.refresh()
+        flush()
+        assertEquals(5, vm.state.value.dailyGoal)
+        assertEquals(1, vm.state.value.dailyStats?.reviewCount)
+        assertEquals(0, vm.state.value.dueWordsCount)
+        assertFalse(vm.state.value.canLearn)
     }
 
     @Test fun emptyErrorAndRetry() {
@@ -205,7 +294,7 @@ class ProtectedViewModelTest {
     }
 
     @Test fun dictionaryObservesChangesAndRequiresConfirmation() {
-        val vm = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        val vm = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM, db, db)
         flush()
         assertEquals(LoadState.Success(db.cards.value), vm.state.value.savedWords)
         vm.onAction(DictionaryUiAction.DeleteWord(db.card.id))
@@ -229,6 +318,52 @@ class ProtectedViewModelTest {
         vm.retry()
         flush()
         assertEquals(LoadState.Empty, vm.state.value.word)
+    }
+
+    @Test fun successfulAnswerAdvancesToUnrevealedNextCard() {
+        val second = db.card.copy(id = UUID.randomUUID(), text = "second")
+        db.cards.value = listOf(db.card, second)
+        val vm = lesson()
+        flush()
+        assertEquals(2, vm.state.value.total)
+        vm.onAction(LearningUiAction.Reveal)
+        vm.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        assertEquals(db.card, vm.state.value.currentWord)
+        tick(11)
+        assertEquals(second, vm.state.value.currentWord)
+        assertFalse(vm.state.value.revealed)
+        assertEquals(2, vm.state.value.position)
+        assertEquals(0, db.finishes)
+    }
+
+    @Test fun emptyQueueDoesNotCreateSession() {
+        db.cards.value = emptyList()
+        val vm = lesson()
+        flush()
+        assertTrue(vm.state.value.empty)
+        assertNull(db.lesson)
+    }
+
+    @Test fun allRatingsUseDomainPreviewAndPersistOnce() {
+        for ((rating, award) in listOf(ReviewRating.AGAIN to 0, ReviewRating.HARD to 5,
+            ReviewRating.GOOD to 10, ReviewRating.EASY to 15)) {
+            val vm = lesson()
+            flush()
+            val before = vm.state.value
+            assertFalse(before.revealed)
+            vm.onAction(LearningUiAction.Rate(rating))
+            assertFalse(vm.state.value.busy)
+            vm.onAction(LearningUiAction.Reveal)
+            assertTrue(vm.state.value.revealed)
+            repeat(3) { vm.onAction(LearningUiAction.Rate(rating)) }
+            tick(11)
+            assertEquals(award, db.events.last().earnedXp)
+            assertEquals(before.intervals[rating], db.progress!!.interval)
+            assertNotNull(vm.state.value.completed)
+            now = now.plus(Duration.ofDays(366))
+        }
+        assertEquals(4, db.events.size)
     }
 
     @Test fun rapidAnswerAndRetryKeepOneEventAndOneFinish() {
@@ -255,13 +390,35 @@ class ProtectedViewModelTest {
         assertEquals(1, db.events.size)
         assertEquals(1, db.finishes)
         assertEquals(db.lesson!!.id, vm.state.value.completed)
-        val result = LearningResultViewModel(session, db.lesson!!.id, db, db)
+        val result = LearningResultViewModel(session, db.lesson!!.id, db, db, db, clock)
         flush()
         val data = (result.state.value.result as LoadState.Success).data
         assertEquals(10L, data.xp)
         assertEquals(1, data.correct)
+        assertEquals(20, data.dailyPercent)
+        result.retry()
+        flush()
+        assertEquals(1, db.events.size)
         assertEquals(75L, data.duration.seconds)
         assertEquals(1, db.finishes)
+    }
+
+    @Test fun sameOwnerNewEpochCannotReplayAnEarlierPendingAnswer() {
+        val handle = SavedStateHandle()
+        val first = lesson(handle)
+        flush()
+        first.onAction(LearningUiAction.Reveal)
+        first.onAction(LearningUiAction.Rate(ReviewRating.GOOD))
+        flush()
+        assertNotNull(first.state.value.pending)
+        val fresh = account.copy(epoch = UUID.randomUUID())
+        source.value = fresh
+        flush()
+        val next = LearningViewModel(ScreenSession(fresh, source), handle, db.en, db, db, db, clock, IdGenerator.RANDOM)
+        tick(20)
+        assertNull(next.state.value.pending)
+        assertEquals(db.card, next.state.value.currentWord)
+        assertTrue(db.events.isEmpty())
     }
 
     @Test fun restoredPendingAttemptDoesNotChangeId() {
@@ -360,8 +517,47 @@ class ProtectedViewModelTest {
         db.prefs.value = db.prefs.value.copy(zoneId = ZoneId.of("America/New_York"), dailyReviewGoal = 22)
         flush()
         assertEquals(22, home.state.value.dailyGoal)
+        assertEquals(22, stats.state.value.goal)
         assertEquals(LocalDate.of(2026, 12, 23), stats.state.value.today?.day)
         assertEquals(7, (stats.state.value.dailyStats as LoadState.Success).data.size)
+    }
+
+    @Test fun profileRejectsInvalidNamesAndKeepsOriginalOnWriteFailure() {
+        val vm = ProfileViewModel(session, db) {}
+        flush()
+        val original = db.person.value
+        for (name in listOf("   ", "a".repeat(81))) {
+            vm.onAction(ProfileUiAction.Rename(name))
+            flush()
+            assertTrue(vm.state.value.error is ValidationError)
+        }
+        db.writeError = StorageError.WRITE
+        vm.onAction(ProfileUiAction.Rename("Test"))
+        flush()
+        assertEquals(StorageError.WRITE, vm.state.value.error)
+        assertFalse(vm.state.value.saving)
+        assertEquals(original, db.person.value)
+    }
+
+    @Test fun studyAndReminderDoNotResetGoalOrHistory() {
+        val vm = SettingsViewModel(session, db)
+        val dashboard = StatisticsViewModel(session, db, db, db, clock)
+        flush()
+        assertEquals(0L, dashboard.state.value.totalXp)
+        assertEquals(listOf(0L, 0L, 0L), dashboard.state.value.periods)
+        db.xp.value = 40
+        vm.onAction(ProfileUiAction.Study(Language.SPANISH))
+        flush()
+        vm.onAction(ProfileUiAction.UpdateReminder(LocalTime.of(19, 30)))
+        flush()
+        assertEquals(Language.SPANISH, db.study.value)
+        assertEquals(LocalTime.of(19, 30), vm.state.value.reminderTime)
+        assertEquals(5, vm.state.value.dailyGoal)
+        repeat(2) {
+            dashboard.onAction(StatisticsUiAction.Refresh)
+            flush()
+            assertEquals(40L, dashboard.state.value.totalXp)
+        }
     }
 
     @Test fun profileSettingsLogoutAndValidation() {
@@ -385,7 +581,7 @@ class ProtectedViewModelTest {
     @Test fun newEpochClearsAllProtectedStateAndPreventsStaleActions() {
         val vm = search()
         vm.query("old")
-        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM, db, db)
         val learning = lesson()
         flush()
         source.value = account.copy(epoch = UUID.randomUUID())
@@ -408,7 +604,7 @@ class ProtectedViewModelTest {
         val gate = CompletableDeferred<Unit>()
         db.gate = gate
         val profile = ProfileViewModel(session, db) {}
-        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM)
+        val list = DictionaryViewModel(session, db, clock, IdGenerator.RANDOM, db, db)
         val stats = StatisticsViewModel(session, db, db, db, clock)
         val search = search()
         val learning = lesson()

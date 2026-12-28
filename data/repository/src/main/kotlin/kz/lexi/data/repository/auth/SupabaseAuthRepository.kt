@@ -42,11 +42,12 @@ class SupabaseAuthRepository(
     override suspend fun signUp(email: String, password: String): AppResult<Unit> {
         if (!emailOk(email)) return bad("email")
         if (!passwordOk(password)) return bad("password")
-        val ticket = sessions.begin()
+        sessions.begin()
         return when (val result = remote.signup(email, password)) {
             is AppResult.Failure -> result
-            is AppResult.Success -> result.value?.let { sessions.accept(ticket, it).map { Unit } }
-                ?: AppResult.Success(Unit)
+            // Signup never establishes the local session. Require the email verification grant.
+            is AppResult.Success -> if (result.value == null) AppResult.Success(Unit)
+                else AppResult.Failure(AuthenticationError.FORBIDDEN)
         }
     }
 

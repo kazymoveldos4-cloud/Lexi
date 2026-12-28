@@ -1,0 +1,10 @@
+<resources>
+    <string name="v4_mascot_picker_back">"‹  Артқа"</string>
+    <string name="v4_mascot_picker_title">"Серігіңді таңда"</string>
+    <string name="v4_mascot_picker_appearance">"Көрініс"</string>
+    <string name="v4_mascot_picker_system">"Жүйе"</string>
+    <string name="v4_mascot_picker_light">"Ашық"</string>
+    <string name="v4_mascot_picker_dark">"Қараңғы"</string>
+    <string name="v4_mascot_picker_failure">"Сақтау мүмкін болмады. Қайталап көріңіз."</string>
+    <string name="v4_mascot_picker_save">"Таңдауды сақтау"</string>
+</resources>

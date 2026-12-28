@@ -47,6 +47,8 @@ data class DictionaryEntry(
     val definition: String?,
     val transcription: String?,
     val audioUrl: URI?,
+    val partOfSpeech: String? = null,
+    val example: String? = null,
 )
 
 interface DictionaryRepository {
@@ -100,6 +102,9 @@ interface StatisticsRepository {
 class SettingsObservationException(val error: AppError) : RuntimeException()
 
 interface SettingsRepository {
+    /** Local owner preference, independent from the translation target. */
+    fun studyLanguage(userId: UUID): Flow<Language?>
+    suspend fun updateStudyLanguage(userId: UUID, language: Language): AppResult<Unit>
     suspend fun settings(userId: UUID): AppResult<UserSettings>
     suspend fun fetchRemoteSettings(userId: UUID): AppResult<UserSettings>
     fun observeResult(userId: UUID): Flow<AppResult<UserSettings>>

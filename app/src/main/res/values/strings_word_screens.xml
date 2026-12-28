@@ -1,0 +1,30 @@
+<resources>
+    <string name="v4_word_screens_brand">"lexi."</string>
+    <string name="v4_word_screens_back">"‹  Артқа"</string>
+    <string name="v4_word_screens_en">"English"</string>
+    <string name="v4_word_screens_es">"Español"</string>
+    <string name="v4_word_screens_de">"Deutsch"</string>
+    <string name="v4_word_screens_fr">"Français"</string>
+    <string name="v4_word_screens_tr">"Türkçe"</string>
+    <string name="v4_word_screens_ko">"한국어"</string>
+    <string name="v4_word_screens_kk">"Қазақша"</string>
+    <string name="v4_word_screens_search">"Сөз іздеу"</string>
+    <string name="v4_word_screens_clear">"Іздеуді тазарту"</string>
+    <string name="v4_word_screens_direction">"%1$s → Қазақша"</string>
+    <string name="v4_word_screens_submit">"Іздеу"</string>
+    <string name="v4_word_screens_none">"Сөз табылмады. Басқа сөзді енгізіңіз."</string>
+    <string name="v4_word_screens_retry">"Сөзді қайта іздеңіз."</string>
+    <string name="v4_word_screens_dictionary">"Сөздікке өту"</string>
+    <string name="v4_word_screens_edit_translation">"Аударманы өзгерту"</string>
+    <string name="v4_word_screens_save_word">"Сөздікке сақтау"</string>
+    <string name="v4_word_screens_title">"Менің сөздігім"</string>
+    <string name="v4_word_screens_offline">"Офлайн режим"</string>
+    <string name="v4_word_screens_add">"Сөз іздеу  +"</string>
+    <string name="v4_word_screens_close">"Жабу"</string>
+    <string name="v4_word_screens_filters">"Сүзгі"</string>
+    <string name="v4_word_screens_query">"Сөздіктен іздеу"</string>
+    <string name="v4_word_screens_empty">"Сөздік бос. Алғашқы сөзіңізді қосыңыз."</string>
+    <string name="v4_word_screens_filtered">"Сүзгіге сәйкес сөз табылмады."</string>
+    <string name="v4_word_screens_save">"Сақтау"</string>
+    <string name="v4_word_screens_edit">"Өзгерту"</string>
+</resources>

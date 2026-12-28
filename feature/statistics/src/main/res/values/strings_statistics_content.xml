@@ -1,0 +1,20 @@
+<resources>
+    <string name="v4_statistics_content_title">"Статистика"</string>
+    <string name="v4_statistics_content_offline">"Офлайн режим"</string>
+    <string name="v4_statistics_content_periods">"Үш кезеңдегі XP · %1$s дейін"</string>
+    <string name="v4_statistics_content_days">"%1$s күн"</string>
+    <string name="v4_statistics_content_before">"Алдыңғы"</string>
+    <string name="v4_statistics_content_previous">"Өткен"</string>
+    <string name="v4_statistics_content_current">"Қазіргі"</string>
+    <string name="v4_statistics_content_empty">"Әзірге аяқталған сабақ жоқ."</string>
+    <string name="v4_statistics_content_xp">"%1$s XP"</string>
+    <string name="v4_statistics_content_total">"Барлығы"</string>
+    <string name="v4_statistics_content_days_streak">"%1$s күн"</string>
+    <string name="v4_statistics_content_streak">"Үздіксіз оқу"</string>
+    <string name="v4_statistics_content_goal">"Күндік мақсат · %1$s / %2$s"</string>
+    <string name="v4_statistics_content_earned">"Бүгін +%1$s XP"</string>
+    <string name="v4_statistics_content_words">"Сөздер мен сабақтар"</string>
+    <string name="v4_statistics_content_mastery">"Сақталған сөздер · %1$s\nҚайталанған · %2$s\nТолық меңгерілген · %3$s"</string>
+    <string name="v4_statistics_content_due">"Қайталауға дайын · %1$s\nОрташа меңгеру · %2$s%%"</string>
+    <string name="v4_statistics_content_sessions">"Аяқталған сабақтар · %1$s"</string>
+</resources>

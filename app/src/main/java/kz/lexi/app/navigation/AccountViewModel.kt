@@ -23,6 +23,9 @@ internal class ScreenModels @Inject constructor(
     val statistics: StatisticsRepository,
     val clock: ClockProvider,
     val ids: IdGenerator,
+    val database: kz.lexi.data.database.LexiDatabase,
+    val paths: PathStorage,
+    val catalog: kz.lexi.data.repository.CatalogRepository,
 )
 
 internal class ScreenSession(val key: AuthState.Confirmed, val source: StateFlow<AuthState>) {

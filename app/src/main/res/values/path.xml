@@ -1,0 +1,41 @@
+<resources>
+    <string-array name="path_topics">
+        <item>Күнделікті өмір</item><item>Амандасу</item><item>Саяхат</item><item>Білім</item>
+        <item>Технология</item><item>Бизнес</item><item>Тағам</item><item>Мәдениет</item>
+        <item>Спорт</item><item>Ғылым</item><item>Ойын-сауық</item><item>Жұмыс</item>
+    </string-array>
+    <string-array name="path_status">
+        <item>Қолжетімді</item><item>Оқып жатырсың</item><item>Аяқталды</item>
+        <item>Әзірге жабық</item><item>Сөздер өшірілген</item>
+    </string-array>
+    <string name="path_title">%1$s, оқу жолың</string>
+    <string name="path_topics_title">Тақырыптар</string>
+    <string name="path_mine">Менің сөздерім</string>
+    <string name="path_today">Бүгінгі жоспар</string>
+    <string name="path_day_word">Күн сөзі</string>
+    <string name="path_next">Оқуды жалғастыру</string>
+    <string name="path_start">Сабақты бастау</string>
+    <string name="path_review">Сөздерді қайталау</string>
+    <string name="path_complete">Барлық қолжетімді сабақ аяқталды</string>
+    <string name="path_unknown">Деңгей анықталмаған</string>
+    <string name="path_coverage">Жинақта әзірге A1–B1 деңгейіндегі сөздер бар. Деңгейлер шамамен берілген.</string>
+    <string name="path_progress">%1$d / %2$d сабақ</string>
+    <string name="path_lesson">%1$s · %2$s</string>
+    <string name="path_count">%1$d сөз</string>
+    <string name="path_done">%1$d / %2$d сөзге жауап берілді</string>
+    <string name="path_minutes">Шамамен %1$d минут</string>
+    <string name="path_budget">%1$d мин · Қайталау: %2$d · Жаңа сөз: %3$d дейін</string>
+    <string name="path_answered">Бүгінгі жауаптар: %1$d</string>
+    <string name="path_rule">Келесі сабақ ашылуы үшін әр сөзге бір рет жауап бер. Алдымен мерзімі келген сөздер қайталанады.</string>
+    <string name="path_add">Сақтау</string>
+    <string name="path_bulk">Жинақты қосу</string>
+    <string name="path_confirm">%1$d сөзді сөздігіңе қосасың ба?</string>
+    <string name="path_saved">Сақталған</string>
+    <string name="path_removed">Өшірілген</string>
+    <string name="path_added">Қосылған сөздер: %1$d</string>
+    <string name="path_filter">Сөз, аударма немесе тақырып</string>
+    <string name="path_all">Барлығы</string>
+    <string name="path_empty">Сәйкес сөз табылмады</string>
+    <string name="path_back">‹ Артқа</string>
+    <string name="path_resume">Аяқталмаған сабақты жалғастыру</string>
+</resources>

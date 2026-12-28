@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-47.5" android:translateY="-396.0">
+        <path android:pathData="M73.1 407.8C77.3666 397.667 81.9 397.667 86.7 407.8C88.8333 411.534 93.3666 413.134 100.3 412.6C108.833 413.134 109.633 417.4 102.7 425.4C99.5 429.667 99.5 435.534 102.7 443C105.9 451.534 102.7 453.934 93.1 450.2C84.0333 445.934 75.2333 446.2 66.7 451C57.1 454.734 53.9 451.8 57.1 442.2C60.3 435.267 59.7666 429.4 55.5 424.6C48.5666 416.067 49.9 412.067 59.5 412.6C65.9 413.134 70.4333 411.534 73.1 407.8Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="66.319" android:centerY="409.626" android:gradientRadius="56.2234" android:startColor="#65EA68" android:endColor="#009F60" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M72.3004 435C74.7304 435 76.7004 431.777 76.7004 427.8C76.7004 423.824 74.7304 420.6 72.3004 420.6C69.8703 420.6 67.9004 423.824 67.9004 427.8C67.9004 431.777 69.8703 435 72.3004 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M86.7008 435C89.1308 435 91.1008 431.777 91.1008 427.8C91.1008 423.824 89.1308 420.6 86.7008 420.6C84.2707 420.6 82.3008 423.824 82.3008 427.8C82.3008 431.777 84.2707 435 86.7008 435Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M71.1002 427.8C71.8513 427.8 72.4602 426.725 72.4602 425.4C72.4602 424.075 71.8513 423 71.1002 423C70.3491 423 69.7402 424.075 69.7402 425.4C69.7402 426.725 70.3491 427.8 71.1002 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M85.5006 427.8C86.2517 427.8 86.8606 426.725 86.8606 425.4C86.8606 424.075 86.2517 423 85.5006 423C84.7495 423 84.1406 424.075 84.1406 425.4C84.1406 426.725 84.7495 427.8 85.5006 427.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M73.0996 439C77.3663 443.267 81.6329 443.267 85.8996 439" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

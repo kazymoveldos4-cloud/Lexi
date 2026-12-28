@@ -1,5 +1,11 @@
 package kz.lexi.app.di
 
+import androidx.datastore.preferences.core.edit
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kz.lexi.app.navigation.*
+import kz.lexi.core.designsystem.MascotChoice
+import kz.lexi.feature.onboarding.*
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
@@ -65,7 +71,7 @@ class RepositoryIntegrationTest {
         val scope = SessionModule.repositoryScope(manager)
         val auth = SessionModule.auth(remote, manager)
         val users = SessionModule.users(scope, local, graph.userRemoteSource())
-        val settings = SessionModule.settings(scope, local, graph.settingsRemoteSource())
+        val settings = SessionModule.settings(scope, local, graph.settingsRemoteSource(), context)
         val dictionary = SessionModule.dictionary(scope, lookup)
         val words = SessionModule.words(scope, local, DatabaseModule.writes(tx), graph.wordRemoteSource(), clock)
         val learning = SessionModule.learning(scope, local, DatabaseModule.writes(tx),
@@ -78,6 +84,154 @@ class RepositoryIntegrationTest {
     private fun <T> AppResult<T>.ok(): T = when (this) {
         is AppResult.Success -> value
         is AppResult.Failure -> error("Unexpected failure: ${error::class.simpleName}")
+    }
+
+    @Test fun firstAwardSurvivesOfflineRestore() = runBlocking(Dispatchers.IO) {
+        val preferences = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
+            setOf(LearningInterest.Tech),DailyStudyDuration.Five,MascotChoice())
+        context.startupStore.edit { it[plan(owner)] = OnboardingDraft(OnboardingStep.Plan,preferences).encode() }
+        suspend fun Store.awards(): AwardsState {
+            val key = AuthState.Confirmed(owner,manager.active.value!!.epoch,offline)
+            val models = ScreenModels(users,settings,dictionary,words,learning,stats,clock,IdGenerator.RANDOM,
+                db,PathStorage(context),SessionModule.catalog(scope,local))
+            return withTimeout(15000) {
+                awardsFlow(models,ScreenSession(key,MutableStateFlow<AuthState>(key)),context.startupStore).first()
+            }
+        }
+        try {
+            Store().use { local ->
+                local.auth.signIn("local@example.invalid","test-only-value").ok()
+                assertTrue(local.awards().detected.isEmpty())
+                val word = Word(UUID.randomUUID(),owner,en,"house","үй",RecordMeta(at,at))
+                SaveWordUseCase(local.words,clock)(owner,word).ok()
+                val result = local.awards()
+                assertEquals(listOf(Award.First),result.fresh)
+                assertEquals(1L,result.values[Award.Words])
+                assertEquals(0L,result.values[Award.Hundred])
+                local.words.softDelete(owner,word.id,at).ok()
+            }
+            offline=true
+            Store().use { local ->
+                local.auth.restoreSession().ok()
+                val restored = local.awards()
+                assertTrue(restored.fresh.isEmpty())
+                assertEquals(setOf(Award.First),restored.detected.keys)
+                assertEquals(0L,restored.values[Award.Words])
+                assertEquals(0L,restored.values[Award.Champion])
+            }
+        } finally { context.startupStore.edit { it.remove(plan(owner)) }; vault.clear(); context.deleteDatabase(name) }
+        Unit
+    }
+
+    @Test fun sixOfflineSessions() = runBlocking(Dispatchers.IO) {
+        val preferences = LearningPreferences(en,ProficiencyLevel.A1,setOf(LearningGoal.Work),
+            setOf(LearningInterest.Tech),DailyStudyDuration.entries.first { it.minutes == 5 },MascotChoice())
+        val storage = context.startupStore
+        storage.edit { it[plan(owner)] = OnboardingDraft(OnboardingStep.Plan,preferences).encode() }
+        try {
+            Store().use { local ->
+                local.auth.signIn("local@example.invalid","test-only-value").ok()
+                offline = true
+                val account = AuthState.Confirmed(owner,local.manager.active.value!!.epoch,true)
+                val auth = MutableStateFlow<AuthState>(account)
+                val models = ScreenModels(local.users,local.settings,local.dictionary,local.words,local.learning,
+                    local.stats,clock,IdGenerator.RANDOM,local.db,PathStorage(context),SessionModule.catalog(local.scope,local.local))
+                val pool = models.paths.catalog().filter { it.language == en }
+                try {
+                    for ((index,mode) in ExerciseType.entries.withIndex()) {
+                        SaveWordUseCase(local.words,clock)(owner,pool[index].word(owner,at)).ok()
+                        val vm = withContext(Dispatchers.Main) {
+                            ExerciseSessionViewModel(ScreenSession(account,auth),models,Learning(en.code,mode=mode.name),SavedStateHandle())
+                        }
+                        suspend fun ready() = withTimeout(10_000) {
+                            val value = vm.state.first { !it.busy }
+                            assertNull(value.error)
+                            checkNotNull(value.snapshot)
+                        }
+                        val first = ready()
+                        assertEquals(5,first.questions.size)
+                        for(q in first.questions) {
+                            val input = if(mode == ExerciseType.Flashcards) "GOOD" else q.expected
+                            withContext(Dispatchers.Main) { vm.answer(q.id,0,input) }
+                            assertTrue(ready().attempts.last().correct)
+                            withContext(Dispatchers.Main) { vm.next(q.id) }
+                            ready()
+                        }
+                        assertEquals(10L,ready().earnedXp)
+                        assertEquals(5,ready().attempts.size)
+                        assertNull(ready().current)
+                    }
+                } finally { auth.value=AuthState.SignedOut }
+            }
+        } finally { storage.edit { it.remove(plan(owner)) }; vault.clear(); context.deleteDatabase(name) }
+        Unit
+    }
+
+    @Test fun exerciseAndReviewCommitTogetherOffline() = runBlocking(Dispatchers.IO) {
+        val card = Word(UUID.randomUUID(), owner, en, "house", "үй", RecordMeta(at,at))
+        try {
+            Store().use { local ->
+                local.auth.signIn("local@example.invalid","test-only-value").ok()
+                SaveWordUseCase(local.words,clock)(owner,card).ok()
+                offline = true
+                val id = local.start(owner,en).ok().id
+                val q = UUID.randomUUID()
+                val store = kz.lexi.data.database.ExerciseStore(local.db)
+                val epoch = local.manager.active.value!!.epoch.toString()
+                store.create(kz.lexi.data.database.entity.ExerciseSessionEntity(id,owner,epoch,en.code,1,null,
+                    id,at.toEpochMilli(),null,"open"),listOf(kz.lexi.data.database.entity.ExerciseQuestionEntity(
+                        q,owner,id,0,card.id,"Writing","үй","house","[]","","","open")))
+                val review = SubmitReviewUseCase(local.words,local.learning,clock,IdGenerator.RANDOM)
+                repeat(2) {
+                    store.answer(owner,id,epoch,q,0,"house",true,at,{true}) { word,event ->
+                        review(owner,id,word,ReviewRating.GOOD,event).ok()
+                    }
+                }
+                assertEquals(10L,local.stats.sessionXp(owner,id).first())
+                assertEquals(10L,store.read(owner,id,epoch)!!.earnedXp)
+                assertEquals(epoch,vault.read()!!.epoch.toString())
+                assertEquals(1,local.learning.history(owner,id).ok().size)
+                assertEquals(1,store.read(owner,id,epoch)!!.attempts.size)
+            }
+        } finally { vault.clear(); context.deleteDatabase(name) }
+    }
+
+    @Test fun catalogImportIsOfflineAtomicAndRespectsEditsAndDeletions() = runBlocking(Dispatchers.IO) {
+        val card = Word(UUID.randomUUID(), owner, en, "river", "өзен", RecordMeta(at, at))
+        val secondary = card.copy(id = UUID.randomUUID(), text = "lake", translation = "көл")
+        val rows = listOf(card, secondary)
+        try {
+            Store().use {
+                it.auth.signIn("local@example.invalid", "test-only-value").ok()
+                val catalog = SessionModule.catalog(it.scope, it.local)
+                assertEquals(2, catalog.add(owner, rows).ok())
+                assertEquals(0, catalog.add(owner, rows).ok())
+                assertTrue(catalog.add(UUID.randomUUID(), rows) is AppResult.Failure)
+                val manual = card.copy(translation = "үлкен өзен")
+                SaveWordUseCase(it.words, clock)(owner, manual).ok()
+                it.words.softDelete(owner, secondary.id, at).ok()
+                val id = it.start(owner, en).ok().id
+                SubmitReviewUseCase(it.words, it.learning, clock, IdGenerator.RANDOM)(
+                    owner, id, card.id, ReviewRating.GOOD, UUID.randomUUID()).ok()
+            }
+            offline = true
+            Store().use {
+                it.auth.restoreSession().ok()
+                val catalog = SessionModule.catalog(it.scope, it.local)
+                assertEquals(0, catalog.add(owner, rows.map { row -> row.copy(id = UUID.randomUUID()) }).ok())
+                val saved = catalog.observe(owner).first().ok()
+                assertEquals(2, saved.size)
+                assertTrue(saved.single { row -> row.id == secondary.id }.removed)
+                val progress = saved.single { row -> row.id == card.id }
+                assertEquals("үлкен өзен", progress.translation)
+                assertEquals(1, progress.answers)
+                assertNotNull(progress.firstReview)
+            }
+        } finally {
+            vault.clear()
+            context.deleteDatabase(name)
+        }
+        Unit
     }
 
     @Test fun offlineReopenReviewAndDelete() = runBlocking(Dispatchers.IO) {

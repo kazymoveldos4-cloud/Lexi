@@ -1,8 +1,6 @@
 package kz.lexi.app.navigation
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,36 +12,34 @@ import kz.lexi.data.repository.auth.SessionManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import kz.lexi.core.model.Language
 
-private val Context.startupStore by preferencesDataStore("lexi_startup")
-private val languageKey = stringPreferencesKey("onboarding_language")
+internal val Context.startupStore by preferencesDataStore("lexi_startup")
 
 @HiltViewModel
 internal class StartupViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val sessions: SessionManager,
     private val repository: AuthRepository,
+    private val settings: kz.lexi.domain.repository.SettingsRepository,
 ) : ViewModel(), SessionSource {
     private val store = context.startupStore
+    private val companions = MascotPreferences(store)
     private val auth = MutableStateFlow<AuthState>(AuthState.Checking)
     override val state = auth.asStateFlow()
-    private val local = MutableStateFlow<Language?>(null)
-    private val ready = MutableStateFlow(false)
+    suspend fun profileEmail(session: ScreenSession) =
+        sessions.profileEmail(session.key.owner, session.key.epoch)?.takeIf { session.valid() }
+
+    fun plans(session: ScreenSession, editing: Boolean = false) = PlanStore(store, session, editing)
+
     private val failure = MutableStateFlow(false)
     val failed = failure.asStateFlow()
-    val root = combine(ready, local, state) { loaded, language, session ->
-        rootFor(loaded, language != null, session)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, Root.Loading)
-
-    private var work: Job? = null
-    private var pending: Language? = null
+    private val retrySignal = MutableStateFlow(0)
+    private val rootState = MutableStateFlow<Root>(Root.Loading)
+    val root = rootState.asStateFlow()
 
     init {
-        retry()
         viewModelScope.launch {
             repository.restoreSession()
             launch {
@@ -53,42 +49,47 @@ internal class StartupViewModel @Inject constructor(
                 }
             }
             sessions.active.collect { account ->
+                val previous = auth.value as? AuthState.Confirmed
+                if (previous != null && (account?.user?.id != previous.owner || account.epoch != previous.epoch)) {
+                    rootState.value = Root.Loading
+                }
                 auth.value = when {
                     account != null -> AuthState.Confirmed(account.user.id, account.epoch, account.offline)
-                    auth.value is AuthState.Confirmed -> AuthState.LoggedOut
+                    previous != null -> AuthState.LoggedOut
                     else -> AuthState.SignedOut
                 }
             }
         }
+        viewModelScope.launch {
+            combine(state, retrySignal) { session, _ -> session }.collectLatest { session ->
+                try {
+                    store.data.map { prefs ->
+                        rootFor(true, session, session is AuthState.Confirmed && prefs.completedPlan(session.owner))
+                    }.distinctUntilChanged().collectLatest { destination ->
+                        if (destination is Root.Main) {
+                            combine(
+                                settings.studyLanguage(destination.session.owner).catch { emit(null) },
+                                companions.observe(destination.session.owner),
+                            ) { language, choice ->
+                                destination.copy(study = language ?: destination.study, companion = choice)
+                            }.collect { if (state.value == session) rootState.value = it }
+                        } else if (state.value == session) rootState.value = destination
+                    }
+                } catch (_: IOException) { failure.value = true }
+            }
+        }
     }
+
+    suspend fun selectCompanion(session: ScreenSession, choice: kz.lexi.core.designsystem.MascotChoice) =
+        try { companions.save(session, choice) } catch (_: IOException) { false }
 
     fun logout(owner: java.util.UUID) {
-        viewModelScope.launch { repository.signOut(owner) }
-    }
-
-    fun complete(language: Language) {
-        if (language !in Language.studyLanguages || local.value != null || pending != null) return
-        pending = language
-        retry()
+        if ((state.value as? AuthState.Confirmed)?.owner == owner)
+            viewModelScope.launch { repository.signOut(owner) }
     }
 
     fun retry() {
-        if (work?.isActive == true) return
         failure.value = false
-        work = viewModelScope.launch {
-            try {
-                val chosen = pending
-                if (chosen != null) {
-                    store.edit { it[languageKey] = chosen.code }
-                    local.value = chosen
-                    pending = null
-                } else {
-                    local.value = store.data.first()[languageKey]?.let(::studyLanguage)
-                }
-                ready.value = true
-            } catch (_: IOException) {
-                failure.value = true
-            }
-        }
+        retrySignal.update { it + 1 }
     }
 }

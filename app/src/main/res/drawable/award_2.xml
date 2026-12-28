@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-281.5" android:translateY="-243.0">
+        <path android:pathData="M289.5 282C285.234 270.8 287.9 263.067 297.5 258.8C300.167 246 306.3 242.533 315.9 248.4C322.3 246.267 327.367 250.267 331.1 260.4C340.7 264.667 343.1 273.2 338.3 286C336.167 296.667 327.9 302 313.5 302C299.1 302 291.1 295.333 289.5 282Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="301.887" android:centerY="255.78" android:gradientRadius="53.1692" android:startColor="#FF65AE" android:endColor="#E90075" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M306.3 282C308.73 282 310.7 278.777 310.7 274.8C310.7 270.824 308.73 267.6 306.3 267.6C303.87 267.6 301.9 270.824 301.9 274.8C301.9 278.777 303.87 282 306.3 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M320.701 282C323.131 282 325.101 278.777 325.101 274.8C325.101 270.824 323.131 267.6 320.701 267.6C318.271 267.6 316.301 270.824 316.301 274.8C316.301 278.777 318.271 282 320.701 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M305.1 274.8C305.851 274.8 306.46 273.725 306.46 272.4C306.46 271.075 305.851 270 305.1 270C304.349 270 303.74 271.075 303.74 272.4C303.74 273.725 304.349 274.8 305.1 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M319.501 274.8C320.252 274.8 320.861 273.725 320.861 272.4C320.861 271.075 320.252 270 319.501 270C318.75 270 318.141 271.075 318.141 272.4C318.141 273.725 318.75 274.8 319.501 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M307.1 286C311.366 290.267 315.633 290.267 319.9 286" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

@@ -6,7 +6,7 @@ import androidx.room.migration.Migration
 import kz.lexi.data.database.configuration.DatabaseConfig
 
 object LexiDatabaseFactory {
-    private val migrations = emptyArray<Migration>()
+    private val migrations = arrayOf<Migration>(MIGRATION_1_2)
 
     /** Call once from the application-scoped provider. The caller owns the database. */
     fun create(context: Context): LexiDatabase =

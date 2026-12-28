@@ -13,6 +13,25 @@ import kz.lexi.data.database.entity.normalizeWord
 
 @Dao
 abstract class WordDao {
+    @Query("""
+        SELECT w.id, w.language, w.normalized_text AS source, w.translation,
+            (w.deleted_at IS NOT NULL) AS removed,
+            COALESCE(p.correct_count + p.incorrect_count, 0) AS answers, p.next_review_at AS due,
+            (SELECT MIN(h.reviewed_at) FROM review_history h
+             WHERE h.user_id = w.user_id AND h.word_id = w.id AND h.deleted_at IS NULL) AS firstReview
+        FROM words w LEFT JOIN word_progress p
+            ON w.id = p.word_id AND w.user_id = p.user_id AND p.deleted_at IS NULL
+        WHERE w.user_id = :owner AND w.translation_language = :target
+        ORDER BY removed, answers DESC, w.id
+    """)
+    abstract fun catalog(owner: UUID, target: Language): Flow<List<kz.lexi.core.model.VocabularyRecord>>
+
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM words WHERE user_id = :owner AND
+          (id = :id OR (language = :language AND translation_language = :target AND normalized_text = :source)))
+    """)
+    abstract suspend fun catalogMatch(owner: UUID, id: UUID, language: Language, target: Language, source: String): Boolean
+
     @Insert
     protected abstract suspend fun insertRow(row: WordEntity)
 

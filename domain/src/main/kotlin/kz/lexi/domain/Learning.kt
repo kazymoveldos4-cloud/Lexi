@@ -36,17 +36,27 @@ data class ReviewDecision(val progress: WordProgress, val xp: Int)
 object SpacedRepetition {
     private val cap = Duration.ofDays(365)
 
+    fun nextInterval(previousInterval: Duration?, rating: ReviewRating): Duration {
+        val base = when (rating) {
+            ReviewRating.AGAIN -> Duration.ofMinutes(10)
+            ReviewRating.HARD -> Duration.ofDays(1)
+            ReviewRating.GOOD -> Duration.ofDays(3)
+            ReviewRating.EASY -> Duration.ofDays(7)
+        }
+        val previous = previousInterval?.coerceAtMost(cap)
+        return if (!rating.isCorrect || previous == null) base
+            else maxOf(base, previous.multipliedBy(2)).coerceAtMost(cap)
+    }
+
     fun calculate(current: WordProgress, rating: ReviewRating, at: Instant): ReviewDecision {
         require(current.meta.deletedAt == null && current.acceptsReviewAt(at))
-        val (base, change) = when (rating) {
-            ReviewRating.AGAIN -> Duration.ofMinutes(10) to -20
-            ReviewRating.HARD -> Duration.ofDays(1) to 5
-            ReviewRating.GOOD -> Duration.ofDays(3) to 10
-            ReviewRating.EASY -> Duration.ofDays(7) to 15
+        val interval = nextInterval(current.interval, rating)
+        val change = when (rating) {
+            ReviewRating.AGAIN -> -20
+            ReviewRating.HARD -> 5
+            ReviewRating.GOOD -> 10
+            ReviewRating.EASY -> 15
         }
-        val previous = current.interval?.coerceAtMost(cap)
-        val interval = if (!rating.isCorrect || previous == null) base
-            else maxOf(base, previous.multipliedBy(2)).coerceAtMost(cap)
         val progress = current.copy(
             correctCount = if (rating.isCorrect) Math.incrementExact(current.correctCount) else current.correctCount,
             incorrectCount = if (rating.isCorrect) current.incorrectCount else Math.incrementExact(current.incorrectCount),

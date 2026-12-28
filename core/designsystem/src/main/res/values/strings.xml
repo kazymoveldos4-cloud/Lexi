@@ -1,0 +1,18 @@
+<resources>
+    <string name="lexi_password">Құпиясөз</string>
+    <string name="lexi_show">Көрсету</string>
+    <string name="lexi_hide">Жасыру</string>
+    <string name="lexi_loading">Жүктелуде</string>
+    <string name="lexi_retry">Қайталау</string>
+    <string name="sticker_speech">Сөз бастауы</string>
+    <string name="sticker_book">Кітапқұмар</string>
+    <string name="sticker_owl">Сөз шебері</string>
+    <string name="sticker_drop">Жаңа белес</string>
+    <string name="sticker_pencil">Жаңа сөздер</string>
+    <string name="sticker_star">Жетістік</string>
+    <string name="sticker_clock">Күнделікті оқу</string>
+    <string name="sticker_globe">Жаһангер</string>
+    <string name="sticker_trophy">Чемпион</string>
+    <string name="sticker_locked">Жабық</string>
+    <string name="sticker_unlocked">Ашылды</string>
+</resources>

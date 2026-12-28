@@ -1,0 +1,9 @@
+<resources>
+    <string name="v4_intro_screens_brand">"lexi."</string>
+    <string name="v4_intro_screens_en">"English"</string>
+    <string name="v4_intro_screens_es">"Español"</string>
+    <string name="v4_intro_screens_de">"Deutsch"</string>
+    <string name="v4_intro_screens_fr">"Français"</string>
+    <string name="v4_intro_screens_tr">"Türkçe"</string>
+    <string name="v4_intro_screens_ko">"한국어"</string>
+</resources>

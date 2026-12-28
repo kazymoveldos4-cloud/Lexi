@@ -56,7 +56,8 @@ class AndroidSessionVault(context: Context, private val project: String,
                     require(it.readInt() == 2)
                     BootTime(it.readInt(), it.readLong())
                 }
-                val session = SavedSession(tokens, verifiedAt, anchor)
+                val epoch = if (it.available() == 0) UUID.randomUUID() else UUID(it.readLong(), it.readLong())
+                val session = SavedSession(tokens, verifiedAt, anchor, epoch)
                 require(it.available() == 0)
                 session
             }
@@ -82,6 +83,8 @@ class AndroidSessionVault(context: Context, private val project: String,
                 it.writeInt(2)
                 it.writeInt(anchor.boot)
                 it.writeLong(anchor.millis)
+                it.writeLong(value.epoch.mostSignificantBits)
+                it.writeLong(value.epoch.leastSignificantBits)
             }
         }
         val bytes = output.toByteArray()

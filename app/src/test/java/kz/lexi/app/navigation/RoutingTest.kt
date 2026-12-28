@@ -12,7 +12,7 @@ class RoutingTest {
     @Test fun incompleteIdentityCannotRestoreProtectedTabs() {
         val nil = UUID(0, 0)
         for (invalid in listOf(session.copy(owner = nil), session.copy(epoch = nil))) {
-            val root = rootFor(true, true, invalid)
+            val root = rootFor(true, invalid)
             assertEquals(Root.Auth, root)
             assertFalse(showTabs(root, Profile))
             assertNull(reminderTarget(root, invalid.owner, "en"))
@@ -21,36 +21,48 @@ class RoutingTest {
 
     @Test fun revokedSessionWinsOverRestoredPreferences() {
         val roots = listOf(session, AuthState.Checking, AuthState.LoggedOut)
-            .map { rootFor(true, true, it) }
+            .map { rootFor(true, it, completed = true) }
         assertEquals(listOf(Root.Main(session), Root.Loading, Root.Auth), roots)
         assertFalse(roots.drop(1).any { reminderTarget(it, user, "en") != null })
     }
 
     @Test fun noPrivateGraphWhileRestoring() {
-        assertEquals(Root.Loading, rootFor(false, true, session))
-        assertEquals(Root.Loading, rootFor(true, true, AuthState.Checking))
+        assertEquals(Root.Loading, rootFor(false, session))
+        assertEquals(Root.Loading, rootFor(true, AuthState.Checking))
     }
 
-    @Test fun firstLaunchWithoutSessionStartsAtWelcome() {
-        assertEquals(Root.Startup, rootFor(true, false, AuthState.SignedOut))
+    @Test fun firstLaunchWithoutSessionStartsAtLogin() {
+        assertEquals(Root.Auth, rootFor(true, AuthState.SignedOut))
     }
 
-    @Test fun unfinishedOnboardingStaysInStartup() {
-        assertEquals(Root.Startup, rootFor(true, false, AuthState.SignedOut))
+    @Test fun signedOutCannotOpenSetup() {
+        assertEquals(Root.Auth, rootFor(true, AuthState.SignedOut, completed = true))
     }
 
     @Test fun completedOnboardingDoesNotGrantAccess() {
-        assertEquals(Root.Auth, rootFor(true, true, AuthState.LoggedOut))
-        assertEquals(Root.Auth, rootFor(true, true, AuthState.SignedOut))
+        assertEquals(Root.Auth, rootFor(true, AuthState.LoggedOut))
+        assertEquals(Root.Auth, rootFor(true, AuthState.SignedOut))
     }
 
     @Test fun restoredConfirmationKeepsSameNavigationScope() {
-        assertEquals(Root.Main(session), rootFor(true, true, session.copy()))
-        assertEquals(Root.Main(session), rootFor(true, false, session))
+        assertEquals(Root.Main(session), rootFor(true, session.copy(), completed = true))
+        assertEquals(Root.Setup(session), rootFor(true, session))
+    }
+
+    @Test fun incompletePlanCannotBypassSetup() {
+        for (offline in listOf(false, true)) {
+            val active = session.copy(offline = offline)
+            val pending = rootFor(true, active)
+            assertEquals(Root.Setup(active), pending)
+            assertNull(reminderTarget(pending, user, "en"))
+            assertFalse(showTabs(pending, Home))
+            assertEquals(Root.Main(active), rootFor(true, active, completed = true))
+            assertEquals(Root.Auth, rootFor(true, AuthState.LoggedOut, completed = true))
+        }
     }
 
     @Test fun logoutDropsPrivateRootEvenWithoutLocalPreferences() {
-        assertEquals(Root.Auth, rootFor(true, false, AuthState.LoggedOut))
+        assertEquals(Root.Auth, rootFor(true, AuthState.LoggedOut))
         assertNull(reminderTarget(Root.Auth, user, "en"))
     }
 
@@ -76,16 +88,17 @@ class RoutingTest {
         assertEquals(Learning("fr"), reminderTarget(main, user, "fr"))
         assertNull(reminderTarget(main, UUID.randomUUID(), "fr"))
         assertNull(reminderTarget(main, user, "kk"))
-        assertNull(reminderTarget(Root.Startup, user, "fr"))
+        assertNull(reminderTarget(Root.Auth, user, "fr"))
     }
 
-    @Test fun tabsOnlyAppearOnFourMainDestinations() {
+    @Test fun tabsOnlyAppearOnFiveMainDestinations() {
         val main = Root.Main(session)
-        listOf(Home, Dictionary, Profile, Statistics).forEach {
+        listOf(Home, Dictionary, StudyHub, Profile, Statistics).forEach {
             assertTrue(showTabs(main, it))
             assertFalse(showTabs(Root.Auth, it))
+            assertFalse(showTabs(Root.Setup(session), it))
         }
-        listOf(Welcome, Onboarding, SignIn, SignUp, Search, WordDetails(user.toString()),
+        listOf(Onboarding, SignIn, SignUp, Search, WordDetails(user.toString()),
             Learning("en"), LearningResult(user.toString()), Settings).forEach {
             assertFalse(showTabs(main, it))
         }

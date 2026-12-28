@@ -1,0 +1,4 @@
+<resources>
+    <string name="v4_auth_panel_brand">"lexi."</string>
+    <string name="v4_auth_panel_example">"name@example.com"</string>
+</resources>

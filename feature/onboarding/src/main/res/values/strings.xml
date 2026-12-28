@@ -1,0 +1,7 @@
+<resources>
+    <string name="intro_title">Бүгін бір сөз.\nЕртең жаңа мүмкіндік.</string>
+    <string name="intro_body">Тілді өз қарқыныңмен үйрен.</string>
+    <string name="start">Бастау</string>
+    <string name="choose">Қай тілді үйренесің?</string>
+    <string name="proceed">Жалғастыру</string>
+</resources>

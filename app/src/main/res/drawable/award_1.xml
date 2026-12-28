@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="-164.5" android:translateY="-243.0">
+        <path android:pathData="M196.5 247.6C205.567 243.867 211.167 247.067 213.3 257.2C223.434 258.267 225.834 263.6 220.5 273.2C227.434 281.734 225.567 287.867 214.9 291.6C213.834 301.2 207.967 303.334 197.3 298C187.167 303.867 180.5 302 177.3 292.4C167.167 288.667 165.567 282.267 172.5 273.2C166.634 262.534 169.3 256.934 180.5 256.4C183.167 246.8 188.5 243.867 196.5 247.6Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="183.482" android:centerY="255.987" android:gradientRadius="56.322" android:startColor="#51BCFF" android:endColor="#0062EF" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M189.3 282C191.73 282 193.7 278.777 193.7 274.8C193.7 270.824 191.73 267.6 189.3 267.6C186.87 267.6 184.9 270.824 184.9 274.8C184.9 278.777 186.87 282 189.3 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M203.701 282C206.131 282 208.101 278.777 208.101 274.8C208.101 270.824 206.131 267.6 203.701 267.6C201.271 267.6 199.301 270.824 199.301 274.8C199.301 278.777 201.271 282 203.701 282Z" android:fillColor="#17232D" android:fillAlpha="1" />
+        <path android:pathData="M188.1 274.8C188.851 274.8 189.46 273.725 189.46 272.4C189.46 271.075 188.851 270 188.1 270C187.349 270 186.74 271.075 186.74 272.4C186.74 273.725 187.349 274.8 188.1 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M202.501 274.8C203.252 274.8 203.861 273.725 203.861 272.4C203.861 271.075 203.252 270 202.501 270C201.75 270 201.141 271.075 201.141 272.4C201.141 273.725 201.75 274.8 202.501 274.8Z" android:fillColor="#FFFFFF" android:fillAlpha="0.65" />
+        <path android:pathData="M190.1 286C194.366 290.267 198.633 290.267 202.9 286" android:strokeColor="#17232D" android:strokeWidth="2.4" android:strokeLineCap="round" />
+    </group>
+</vector>

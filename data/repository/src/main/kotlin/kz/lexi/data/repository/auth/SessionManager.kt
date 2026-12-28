@@ -17,7 +17,7 @@ data class BootTime(val boot: Int, val millis: Long) {
 
 fun interface BootClock { fun sample(): BootTime? }
 
-class SavedSession(val tokens: Tokens, val verifiedAt: Long, val anchor: BootTime? = null)
+class SavedSession(val tokens: Tokens, val verifiedAt: Long, val anchor: BootTime? = null, val epoch: UUID = UUID.randomUUID())
 
 interface SessionVault {
     suspend fun read(): SavedSession?
@@ -67,6 +67,21 @@ class SessionManager(
         return graceMillis(session)
     }
 
+    // Display only. Never use a decoded claim to authenticate or authorize a request.
+    suspend fun profileEmail(owner: UUID, epoch: UUID): String? = lock.withLock {
+        if (remainingLocked(AccountKey(owner,epoch)) <= 0) return@withLock null
+        val segment = saved?.tokens?.access?.split('.')?.getOrNull(1) ?: return@withLock null
+        try {
+            val claims = org.json.JSONObject(String(java.util.Base64.getUrlDecoder().decode(segment), Charsets.UTF_8))
+            if (claims.optString("sub") != owner.toString()) null
+            else claims.optString("email").takeIf { it.contains('@') && it.length <= 254 }
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: org.json.JSONException) {
+            null
+        }
+    }
+
     internal suspend fun remaining(key: AccountKey) = lock.withLock { remainingLocked(key) }
 
     internal suspend fun <T> localWrite(key: AccountKey, transaction: suspend (UUID) -> AppResult<T>): AppResult<T> =
@@ -102,7 +117,7 @@ class SessionManager(
             if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
             generation++
             pendingVerification = false
-            mutable.value = ActiveAccount(user, UUID.randomUUID(), false)
+            mutable.value = ActiveAccount(user, checkNotNull(saved).epoch, false)
             local
         }
     }
@@ -171,7 +186,7 @@ class SessionManager(
                 lock.withLock {
                     if (generation != ticket) return@withLock false
                     pendingVerification = true
-                    persist(SavedSession(tokens, previous.verifiedAt, previous.anchor))
+                    persist(SavedSession(tokens, previous.verifiedAt, previous.anchor, previous.epoch))
                 }
             }
             if (!committed) return storageFailure
@@ -186,9 +201,9 @@ class SessionManager(
                 erase()
                 return@withLock user
             }
-            if (!persist(SavedSession(tokens, now(), bootClock.sample()))) return@withLock storageFailure
+            if (!persist(SavedSession(tokens, now(), bootClock.sample(), previous.epoch))) return@withLock storageFailure
             pendingVerification = false
-            val epoch = mutable.value?.epoch ?: UUID.randomUUID()
+            val epoch = previous.epoch
             mutable.value = ActiveAccount((user as AppResult.Success).value, epoch, false)
             user
         }
@@ -204,7 +219,7 @@ class SessionManager(
             if (transient(failure) && withinGrace(previous)) {
                 val local = accounts.existing(previous.tokens.owner)
                 if (local is AppResult.Success && local.value.id == previous.tokens.owner) {
-                    mutable.value = ActiveAccount(local.value, mutable.value?.epoch ?: UUID.randomUUID(), true)
+                    mutable.value = ActiveAccount(local.value, previous.epoch, true)
                     return@withLock local
                 }
             }

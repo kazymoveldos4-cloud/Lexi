@@ -1,0 +1,109 @@
+topic|level|key|kk|en|es|de|fr|tr|ko
+Daily|A1|house|үй|house|casa|Haus|maison|ev|집
+Daily|A1|door|есік|door|puerta|Tür|porte|kapı|문
+Daily|A1|window|терезе|window|ventana|Fenster|fenêtre|pencere|창문
+Daily|A2|kitchen|асүй|kitchen|cocina|Küche|cuisine|mutfak|부엌
+Daily|A2|key|кілт|key|llave|Schlüssel|clé|anahtar|열쇠
+Daily|A2|mirror|айна|mirror|espejo|Spiegel|miroir|ayna|거울
+Daily|B1|neighbor|көрші|neighbor|vecino|Nachbar|voisin|komşu|이웃
+Daily|B1|furniture|жиһаз|furniture|muebles|Möbel|mobilier|mobilya|가구
+Daily|B1|electricity|электр энергиясы|electricity|electricidad|Strom|électricité|elektrik|전기
+Greetings|A1|hello|сәлеметсіз бе|hello|hola|Hallo|bonjour|merhaba|안녕하세요
+Greetings|A1|thanks|рақмет|thank you|gracias|danke|merci|teşekkür ederim|감사합니다
+Greetings|A1|bye|сау бол|bye|adiós|tschüss|salut|hoşça kal|잘 가
+Greetings|A2|name|есім|name|nombre|Name|prénom|isim|이름
+Greetings|A2|welcome|қош келдіңіз|welcome|bienvenido|willkommen|bienvenue|hoş geldiniz|환영합니다
+Greetings|A2|again|қайтадан|again|otra vez|wieder|encore une fois|tekrar|다시
+Greetings|B1|greeting|сәлемдесу|greeting|saludo|Begrüßung|salutation|selamlaşma|인사
+Greetings|B1|invitation|шақыру|invitation|invitación|Einladung|invitation|davet|초대
+Greetings|B1|congratulations|құттықтаймын|congratulations|felicidades|herzlichen Glückwunsch|félicitations|tebrikler|축하합니다
+Travel|A1|train|пойыз|train|tren|Zug|train|tren|기차
+Travel|A1|hotel|қонақүй|hotel|hotel|Hotel|hôtel|otel|호텔
+Travel|A1|bus|автобус|bus|autobús|Bus|bus|otobüs|버스
+Travel|A2|airport|әуежай|airport|aeropuerto|Flughafen|aéroport|havalimanı|공항
+Travel|A2|passport|төлқұжат|passport|pasaporte|Reisepass|passeport|pasaport|여권
+Travel|A2|map|карта|map|mapa|Landkarte|carte géographique|harita|지도
+Travel|B1|direction|бағыт|direction|dirección|Richtung|direction|yön|방향
+Travel|B1|departure|жөнелу|departure|salida|Abfahrt|départ|kalkış|출발
+Travel|B1|arrival|келу|arrival|llegada|Ankunft|arrivée|varış|도착
+Education|A1|book|кітап|book|libro|Buch|livre|kitap|책
+Education|A1|school|мектеп|school|escuela|Schule|école|okul|학교
+Education|A1|pencil|қарындаш|pencil|lápiz|Bleistift|crayon|kurşun kalem|연필
+Education|A2|lesson|сабақ|lesson|lección|Unterrichtsstunde|leçon|ders|수업
+Education|A2|exam|емтихан|exam|examen|Prüfung|examen|sınav|시험
+Education|A2|library|кітапхана|library|biblioteca|Bibliothek|bibliothèque|kütüphane|도서관
+Education|B1|scholarship|шәкіртақы|scholarship|beca|Stipendium|bourse d’études|burs|장학금
+Education|B1|knowledge|білім|knowledge|conocimiento|Wissen|savoir|bilgi|지식
+Education|B1|textbook|оқулық|textbook|libro de texto|Lehrbuch|manuel scolaire|ders kitabı|교과서
+Technology|A1|phone|телефон|phone|teléfono|Telefon|téléphone|telefon|전화기
+Technology|A1|computer|компьютер|computer|ordenador|Computer|ordinateur|bilgisayar|컴퓨터
+Technology|A1|internet|интернет|internet|internet|Internet|internet|internet|인터넷
+Technology|A2|screen|экран|screen|pantalla|Bildschirm|écran|ekran|화면
+Technology|A2|keyboard|пернетақта|keyboard|teclado|Tastatur|clavier|klavye|키보드
+Technology|A2|password|құпиясөз|password|contraseña|Passwort|mot de passe|şifre|비밀번호
+Technology|B1|software|бағдарламалық жасақтама|software|software|Software|logiciel|yazılım|소프트웨어
+Technology|B1|network|желі|network|red|Netzwerk|réseau|ağ|네트워크
+Technology|B1|database|дерекқор|database|base de datos|Datenbank|base de données|veritabanı|데이터베이스
+Business|A1|money|ақша|money|dinero|Geld|argent|para|돈
+Business|A1|price|баға|price|precio|Preis|prix|fiyat|가격
+Business|A1|shop|дүкен|shop|tienda|Geschäft|magasin|mağaza|가게
+Business|A2|customer|тұтынушы|customer|cliente|Kunde|client|müşteri|고객
+Business|A2|market|нарық|market|mercado|Markt|marché|pazar|시장
+Business|A2|company|компания|company|empresa|Unternehmen|entreprise|şirket|회사
+Business|B1|profit|пайда|profit|beneficio|Gewinn|bénéfice|kâr|이익
+Business|B1|investment|инвестиция|investment|inversión|Investition|investissement|yatırım|투자
+Business|B1|contract|келісімшарт|contract|contrato|Vertrag|contrat|sözleşme|계약
+Food|A1|water|су|water|agua|Wasser|eau|su|물
+Food|A1|bread|нан|bread|pan|Brot|pain|ekmek|빵
+Food|A1|apple|алма|apple|manzana|Apfel|pomme|elma|사과
+Food|A2|cheese|ірімшік|cheese|queso|Käse|fromage|peynir|치즈
+Food|A2|soup|сорпа|soup|sopa|Suppe|soupe|çorba|수프
+Food|A2|carrot|сәбіз|carrot|zanahoria|Karotte|carotte|havuç|당근
+Food|B1|ingredient|құрамдас бөлік|ingredient|ingrediente|Zutat|ingrédient|malzeme|재료
+Food|B1|recipe|тағам дайындау рецепті|recipe|receta|Kochrezept|recette de cuisine|yemek tarifi|조리법
+Food|B1|taste|дәм|taste|sabor|Geschmack|goût|tat|맛
+Culture|A1|music|музыка|music|música|Musik|musique|müzik|음악
+Culture|A1|song|ән|song|canción|Lied|chanson|şarkı|노래
+Culture|A1|dance|би|dance|baile|Tanz|danse|dans|춤
+Culture|A2|museum|мұражай|museum|museo|Museum|musée|müze|박물관
+Culture|A2|poem|өлең|poem|poema|Gedicht|poème|şiir|시
+Culture|A2|artist|суретші|painter|pintor|Maler|peintre|ressam|화가
+Culture|B1|tradition|дәстүр|tradition|tradición|Tradition|tradition|gelenek|전통
+Culture|B1|exhibition|көрме|exhibition|exposición|Ausstellung|exposition|sergi|전시회
+Culture|B1|heritage|мәдени мұра|cultural heritage|patrimonio cultural|Kulturerbe|patrimoine culturel|kültürel miras|문화유산
+Sport|A1|ball|доп|ball|pelota|Ball|ballon|top|공
+Sport|A1|football|футбол|football|fútbol|Fußball|football|futbol|축구
+Sport|A1|tennis|теннис|tennis|tenis|Tennis|tennis|tenis|테니스
+Sport|A2|team|команда|team|equipo|Mannschaft|équipe|takım|팀
+Sport|A2|swimming|жүзу|swimming|natación|Schwimmen|natation|yüzme|수영
+Sport|A2|stadium|стадион|stadium|estadio|Stadion|stade|stadyum|경기장
+Sport|B1|victory|жеңіс|victory|victoria|Sieg|victoire|zafer|승리
+Sport|B1|referee|төреші|referee|árbitro|Schiedsrichter|arbitre|hakem|심판
+Sport|B1|champion|чемпион|champion|campeón|Meister|champion|şampiyon|챔피언
+Science|A1|sun|күн|sun|sol|Sonne|soleil|güneş|태양
+Science|A1|moon|ай|moon|luna|Mond|lune|ay|달
+Science|A1|star|жұлдыз|star|estrella|Stern|étoile|yıldız|별
+Science|A2|planet|ғаламшар|planet|planeta|Planet|planète|gezegen|행성
+Science|A2|energy|энергия|energy|energía|Energie|énergie|enerji|에너지
+Science|A2|laboratory|зертхана|laboratory|laboratorio|Labor|laboratoire|laboratuvar|실험실
+Science|B1|experiment|тәжірибе|experiment|experimento|Experiment|expérience scientifique|deney|실험
+Science|B1|gravity|ауырлық күші|gravity|gravedad|Schwerkraft|gravité|yerçekimi|중력
+Science|B1|molecule|молекула|molecule|molécula|Molekül|molécule|molekül|분자
+Entertainment|A1|film|фильм|film|película|Film|film|film|영화
+Entertainment|A1|game|ойын|game|juego|Spiel|jeu|oyun|게임
+Entertainment|A1|photo|фотосурет|photo|foto|Foto|photo|fotoğraf|사진
+Entertainment|A2|concert|концерт|concert|concierto|Konzert|concert|konser|콘서트
+Entertainment|A2|actor|актер|actor|actor|Schauspieler|acteur|oyuncu|배우
+Entertainment|A2|cinema|кинотеатр|cinema|cine|Kino|cinéma|sinema|영화관
+Entertainment|B1|audience|көрермендер|audience|público|Publikum|public|seyirciler|관객
+Entertainment|B1|director|кинорежиссер|film director|director de cine|Filmregisseur|réalisateur|film yönetmeni|영화감독
+Entertainment|B1|stage|сахна|stage|escenario|Bühne|scène|sahne|무대
+Work|A1|work|жұмыс|work|trabajo|Arbeit|travail|iş|일
+Work|A1|office|кеңсе|office|oficina|Büro|bureau|ofis|사무실
+Work|A1|desk|жазу үстелі|desk|escritorio|Schreibtisch|bureau de travail|çalışma masası|책상
+Work|A2|colleague|әріптес|colleague|colega|Kollege|collègue|iş arkadaşı|동료
+Work|A2|salary|жалақы|salary|salario|Gehalt|salaire|maaş|급여
+Work|A2|meeting|жиналыс|meeting|reunión|Besprechung|réunion|toplantı|회의
+Work|B1|experience|тәжірибе|experience|experiencia|Erfahrung|expérience|deneyim|경험
+Work|B1|interview|жұмыс сұхбаты|job interview|entrevista de trabajo|Vorstellungsgespräch|entretien d’embauche|iş görüşmesi|면접
+Work|B1|responsibility|жауапкершілік|responsibility|responsabilidad|Verantwortung|responsabilité|sorumluluk|책임

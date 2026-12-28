@@ -13,6 +13,10 @@ data class ProfileUiState(
     val loading: Boolean = true,
     val profile: UserProfile? = null,
     val settings: UserSettings? = null,
+    val totalXp: Long? = null,
+    val streak: Int? = null,
+    val wordCount: Long? = null,
+    val savedVersion: Int = 0,
     val saving: Boolean = false,
     val error: AppError? = null,
 ) : UiState {
@@ -26,6 +30,7 @@ sealed interface ProfileUiAction : UiAction {
     data class Zone(val zone: String) : ProfileUiAction
     data class UpdateGoal(val reviews: Int) : ProfileUiAction
     data class UpdateReminder(val time: LocalTime?) : ProfileUiAction
+    data class Study(val language: Language) : ProfileUiAction
     data class ChangeTranslation(val language: Language) : ProfileUiAction
     data object SignOut : ProfileUiAction
 }

@@ -1,0 +1,23 @@
+<resources>
+    <string name="v4_learning_content_days">"%1$s күн"</string>
+    <string name="v4_learning_content_minutes">"%1$s мин"</string>
+    <string name="v4_learning_content_prompt">"Қаншалықты оңай болды?"</string>
+    <string name="v4_learning_content_again">"Қайта"</string>
+    <string name="v4_learning_content_hard">"Қиын"</string>
+    <string name="v4_learning_content_good">"Жақсы"</string>
+    <string name="v4_learning_content_easy">"Оңай"</string>
+    <string name="v4_learning_content_exit">"Сабақтан шығу"</string>
+    <string name="v4_learning_content_progress">"Сабақ барысы"</string>
+    <string name="v4_learning_content_title">"Сөзді қайталау"</string>
+    <string name="v4_learning_content_reveal">"Жауабын көру"</string>
+    <string name="v4_learning_content_translation">"Қазақша"</string>
+    <string name="v4_learning_content_flip">"Аудармасын көру"</string>
+    <string name="v4_learning_content_empty">"Қазір қайталайтын сөз жоқ"</string>
+    <string name="v4_learning_content_home">"Басты бетке"</string>
+    <string name="v4_learning_content_retry">"Қайта көру"</string>
+    <string name="v4_learning_content_praise">"Керемет!"</string>
+    <string name="v4_learning_content_finished">"Бүгінгі жаттығу аяқталды."</string>
+    <string name="v4_learning_content_xp">"+%1$s XP"</string>
+    <string name="v4_learning_content_reviewed">"Қайталанған сөз"</string>
+    <string name="v4_learning_content_goal">"Күндік мақсат"</string>
+</resources>

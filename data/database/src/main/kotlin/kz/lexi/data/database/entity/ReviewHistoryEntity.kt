@@ -29,6 +29,7 @@ import kz.lexi.core.model.ReviewRating
         ),
     ],
     indices = [
+        Index(value = ["user_id", "id"], unique = true),
         Index(value = ["user_id", "word_id"]),
         Index(value = ["user_id", "session_id", "reviewed_at"]),
         Index(value = ["user_id", "deleted_at", "reviewed_at"]),
