@@ -161,4 +161,34 @@ class DictionaryTest : LocalHttpsTest() {
         task.cancelAndJoin()
         assertTrue(task.isCancelled)
     }
+
+    @Test fun bothServicesClassifyHttpFailures() = runBlocking {
+        val expected = mapOf(400 to NetworkError.OtherHttp(400), 404 to NetworkError.NotFound,
+            408 to NetworkError.Timeout, 429 to NetworkError.RateLimited, 500 to NetworkError.Server(500),
+            502 to NetworkError.Server(502), 503 to NetworkError.Server(503), 504 to NetworkError.Server(504))
+        for ((status, error) in expected) {
+            server.enqueue(MockResponse().setResponseCode(status))
+            assertEquals("translation $status", AppResult.Failure(error), translate())
+            server.enqueue(MockResponse().setResponseCode(status))
+            assertEquals("dictionary $status", AppResult.Failure(error), english.lookup("water"))
+        }
+        assertEquals(expected.size * 2, server.requestCount)
+    }
+
+    @Test fun everyLanguageHandlesEmptyBrokenAndRefusedReplies() = runBlocking {
+        for (language in Language.studyLanguages) {
+            reply("""{"responseStatus":200,"responseData":{"translatedText":""}}""")
+            assertEquals(AppResult.Failure(NoResult), translate("su", language))
+            reply("<html>")
+            assertEquals(invalid, translate("su", language))
+            server.enqueue(MockResponse().setResponseCode(503))
+            assertEquals(AppResult.Failure(NetworkError.Server(503)), translate("su", language))
+        }
+    }
+
+    @Test fun droppedConnectionIsReported() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val result = english.lookup("water") as AppResult.Failure
+        assertTrue("${result.error}", result.error is NetworkError)
+    }
 }

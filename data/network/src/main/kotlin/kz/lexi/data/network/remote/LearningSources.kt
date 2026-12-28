@@ -10,7 +10,7 @@ class SessionRemoteSource(private val client: RemoteClient) {
         client.run(owner) { sessionPage(after, limit) }
 
     suspend fun get(owner: UUID, id: UUID) = client.run(owner) {
-        request {
+        read {
             api.readSession(bearer, filter() + mapOf("select" to SESSION_FIELDS, "id" to "eq.$id"))
         }.oneOrNull()?.row(owner)?.also { if (it.value.id != id) invalid() }
     }
@@ -39,7 +39,7 @@ class ReviewRemoteSource(private val client: RemoteClient) {
         client.run(owner) { reviewPage(after, limit) }
 
     suspend fun event(owner: UUID, id: UUID) = client.run(owner) {
-        request {
+        read {
             api.readReview(bearer, filter() + mapOf("select" to REVIEW_FIELDS, "id" to "eq.$id"))
         }.oneOrNull()?.row(owner)?.also { if (it.value.id != id) invalid() }
     }

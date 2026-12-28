@@ -29,13 +29,15 @@ class AuthApiTest : LocalHttpsTest() {
 
     @Test fun credentialsAreScoped() {
         val origin = okhttp3.Request.Builder().url("https://example.invalid/").build().url
-        val request = okhttp3.Request.Builder().url("https://example.invalid/rest/v1/words")
+        val request = okhttp3.Request.Builder().url("https://example.invalid/rest/v1/words?user_id=eq.$id")
             .header("Authorization", "Bearer access").build()
         val scoped = request.scoped(origin, "public", "rest/v1/")
         assertEquals("public", scoped.header("apikey"))
         assertEquals("Bearer access", scoped.header("Authorization"))
         for (bad in listOf("https://other.invalid/rest/v1/words", "https://example.invalid/auth/v1/user",
-            "http://example.invalid/rest/v1/words")) {
+            "http://example.invalid/rest/v1/words?user_id=eq.$id",
+            "https://example.invalid/rest/v1/words", "https://example.invalid/rest/v1/words?user_id=neq.$id",
+            "https://example.invalid/rest/v1/owner_clock?user_id=eq.$id")) {
             assertTrue(runCatching {
                 request.newBuilder().url(bad).build().scoped(origin, "public", "rest/v1/")
             }.isFailure)

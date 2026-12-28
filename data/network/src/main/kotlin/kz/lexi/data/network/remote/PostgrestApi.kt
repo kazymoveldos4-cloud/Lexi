@@ -48,6 +48,28 @@ internal interface PostgrestApi {
         @Body input: EditSettings,
     ): Response<List<SettingsDto>>
 
+    @GET("learning_preferences")
+    suspend fun readPreference(
+        @Header("Authorization") bearer: String,
+        @QueryMap filters: Map<String, String>,
+    ): Response<List<PreferenceDto>>
+
+    @POST("learning_preferences")
+    @Headers("Prefer: return=representation")
+    suspend fun createPreference(
+        @Header("Authorization") bearer: String,
+        @QueryMap filters: Map<String, String>,
+        @Body input: CreatePreference,
+    ): Response<List<PreferenceDto>>
+
+    @PATCH("learning_preferences")
+    @Headers("Prefer: return=representation")
+    suspend fun editPreference(
+        @Header("Authorization") bearer: String,
+        @QueryMap filters: Map<String, String>,
+        @Body input: EditPreference,
+    ): Response<List<PreferenceDto>>
+
     @GET("words")
     suspend fun readWord(
         @Header("Authorization") bearer: String,

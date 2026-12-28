@@ -29,7 +29,7 @@ class TranslationSource(private val api: TranslationApi, private val executor: N
         }
         val query = raw.trim()
         validate(query)?.let { return it }
-        return when (val reply = executor.execute { api.translate(query, "${source.code}|${target.code}") }) {
+        return when (val reply = executor.read { api.translate(query, "${source.code}|${target.code}") }) {
             is AppResult.Failure -> reply
             is AppResult.Success -> reply.value.result(query, source)
         }
@@ -40,7 +40,7 @@ class EnglishSource(private val api: DictionaryApi, private val executor: Networ
     suspend fun lookup(raw: String): AppResult<List<WordSense>> {
         val query = raw.trim()
         validate(query)?.let { return it }
-        return when (val reply = executor.execute { api.entries(query) }) {
+        return when (val reply = executor.read { api.entries(query) }) {
             is AppResult.Failure -> reply
             is AppResult.Success -> {
                 val senses = reply.value.filter { it.word.trim().equals(query, true) }

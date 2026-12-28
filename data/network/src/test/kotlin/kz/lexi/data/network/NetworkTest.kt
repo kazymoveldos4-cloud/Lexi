@@ -12,6 +12,7 @@ import kz.lexi.core.common.*
 import kz.lexi.data.network.client.*
 import kz.lexi.data.network.configuration.*
 import kz.lexi.data.network.error.NetworkExecutor
+import kz.lexi.data.network.error.RetryPolicy
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.*
 import okhttp3.tls.HandshakeCertificates
@@ -40,7 +41,8 @@ abstract class LocalHttpsTest {
     }
 
     protected val server = MockWebServer()
-    protected val executor = NetworkExecutor()
+    // One attempt per call. Retries have their own tests in RetryTest.
+    protected val executor = NetworkExecutor(RetryPolicy(retries = 0))
     protected val invalid = AppResult.Failure(ValidationError("response", ValidationError.Reason.INVALID_FORMAT))
     protected fun client(t: Timeouts = Timeouts()) = publicClient(t).newBuilder()
         .sslSocketFactory(trust.sslSocketFactory(), trust.trustManager).build()

@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.map
 import kz.lexi.app.navigation.startupStore
 import kz.lexi.app.navigation.studyLanguage
+import kz.lexi.app.navigation.CloudPreferences
+import kz.lexi.data.repository.sync.*
+import kz.lexi.domain.repository.SyncRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -94,6 +97,24 @@ object SessionModule {
     @Provides @Singleton fun sessionRemoteSource(client: RemoteClient) = SessionRemoteSource(client)
     @Provides @Singleton fun reviewRemoteSource(client: RemoteClient) = ReviewRemoteSource(client)
     @Provides @Singleton fun remoteChanges(client: RemoteClient) = RemoteChanges(client)
+
+    @Provides @Singleton fun preferenceSource(client: RemoteClient) = PreferenceRemoteSource(client)
+
+    @Provides @Singleton
+    fun cloud(users: UserRemoteSource, settings: SettingsRemoteSource, words: WordRemoteSource,
+              sessions: SessionRemoteSource, progress: ProgressRemoteSource, reviews: ReviewRemoteSource,
+              changes: RemoteChanges): CloudRecords =
+        RestCloud(users, settings, words, sessions, progress, reviews, changes)
+
+    @Provides @Singleton
+    fun sync(scope: RepositoryScope, local: LocalStorage, writes: LocalWrites, cloud: CloudRecords,
+             transaction: LocalTransaction, clock: ClockProvider): SyncRepository =
+        OfflineSyncRepository(scope, local, writes, cloud, transaction, clock)
+
+    @Provides @Singleton
+    fun runner(@ApplicationContext context: Context, scope: RepositoryScope, manager: SessionManager,
+               sync: SyncRepository, remote: PreferenceRemoteSource) =
+        SyncRunner(manager, sync, PreferenceSync(scope, CloudPreferences(context.startupStore), remote))
 
     @Provides @Singleton fun auth(remote: AuthRemote, manager: SessionManager): AuthRepository =
         SupabaseAuthRepository(remote, manager)
